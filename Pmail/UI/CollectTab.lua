@@ -1,0 +1,304 @@
+local _, MR = ...
+
+-- The Collect tab: the totals waiting in the mail, Open All / Stop, and the list of mail.
+-- Clicking a mail takes everything in it that fits.
+
+MR.CollectTab = {}
+local CollectTab = MR.CollectTab
+local UI, T = MR.UI, MR.Theme
+
+local ROW_HEIGHT = 34
+
+local stats = {}
+local openAll, stop, status, list
+
+local KIND_LABELS = {
+  sale = "Sold", won = "Won", outbid = "Outbid", expired = "Expired", cancelled = "Cancelled",
+}
+
+local function Muted(text)
+  return ("|cff999999%s|r"):format(text)
+end
+
+local function HasProfiteer()
+  return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Auctionator_VendorSniper")
+end
+
+local function TimeLeft(days)
+  if days >= 1 then
+    return ("%dd"):format(math.floor(days))
+  end
+  local hours = math.floor(days * 24)
+  return hours >= 1 and ("|cffff6060%dh|r"):format(hours) or ("|cffff6060%dm|r"):format(math.floor(days * 1440))
+end
+
+-- Summary ---------------------------------------------------------------------------------------------
+
+local function StatCell(parent, column, row, label, color)
+  local name = UI.Text(parent, T.font)
+  name:SetPoint("TOPLEFT", 10 + (column - 1) * 196, -7 - (row - 1) * 27)
+  name:SetText(label)
+  name:SetTextColor(unpack(T.muted))
+  local value = UI.Text(parent, T.fontLarge)
+  value:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -1)
+  value:SetTextColor(unpack(color or T.text))
+  value:SetText("-")
+  return { name = name, value = value }
+end
+
+local function UpdateSummary()
+  local s = MR.Inbox.summary or {}
+  local mails = tostring(s.mails or 0)
+  if (s.onServer or 0) > 0 then
+    mails = mails .. " " .. Muted(("(+%d waiting)"):format(s.onServer))
+  end
+  stats.mail.value:SetText(mails)
+  stats.gold.value:SetText(MR.Money(s.money or 0))
+  stats.won.value:SetText(("%d item%s"):format(s.wonCount or 0, s.wonCount == 1 and "" or "s"))
+  local spent = MR.Money(s.wonSpent or 0)
+  if (s.wonUnpriced or 0) > 0 then
+    spent = spent .. " " .. Muted(("(+%d unknown)"):format(s.wonUnpriced))
+  end
+  stats.spent.value:SetText(spent)
+  stats.sales.value:SetText(MR.Money(s.salesMoney or 0))
+  if HasProfiteer() then
+    stats.last.name:SetText("Profiteer flips to vendor")
+    stats.last.value:SetText(("%d item%s"):format(s.flips or 0, s.flips == 1 and "" or "s"))
+    stats.last.value:SetTextColor(unpack(T.good))
+  else
+    stats.last.name:SetText("Outbid refunds")
+    stats.last.value:SetText(MR.Money(s.refundMoney or 0))
+    stats.last.value:SetTextColor(unpack(T.money))
+  end
+end
+
+-- Tooltip badge ---------------------------------------------------------------------------------------
+-- A coloured box at the top of a mail's tooltip naming its kind, in the same colour as the row's stripe.
+
+local BADGE_TEXT = {
+  sale = "SOLD", won = "WON", outbid = "OUTBID", expired = "EXPIRED", cancelled = "CANCELLED",
+  player = "FROM A PLAYER", other = "SYSTEM",
+}
+
+local badge
+local function ShowBadge(kind)
+  if not badge then
+    badge = CreateFrame("Frame", nil, GameTooltip)
+    badge:SetHeight(16)
+    badge.back = badge:CreateTexture(nil, "ARTWORK")
+    badge.back:SetAllPoints()
+    badge.text = badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    badge.text:SetPoint("CENTER", 0, 0)
+    badge.text:SetTextColor(1, 1, 1)
+    badge.text:SetShadowColor(0, 0, 0, 1)
+    badge.text:SetShadowOffset(1, -1)
+    -- any other tooltip using GameTooltip gets no badge
+    GameTooltip:HookScript("OnHide", function() badge:Hide() end)
+    if GameTooltip.HasScript and GameTooltip:HasScript("OnTooltipCleared") then
+      GameTooltip:HookScript("OnTooltipCleared", function() badge:Hide() end)
+    end
+  end
+  local color = T.kinds[kind] or T.kinds.other
+  -- a darker shade of the stripe colour, so white text reads on it
+  badge.back:SetColorTexture(color[1] * 0.6, color[2] * 0.6, color[3] * 0.6, 0.95)
+  badge.text:SetText(BADGE_TEXT[kind] or BADGE_TEXT.other)
+  badge:SetWidth(badge.text:GetStringWidth() + 14)
+  badge:ClearAllPoints()
+  badge:SetPoint("TOPLEFT", GameTooltip, "TOPLEFT", 10, -9)
+  badge:SetFrameLevel(GameTooltip:GetFrameLevel() + 5)
+  badge:Show()
+end
+
+-- Mail list -------------------------------------------------------------------------------------------
+
+local function CreateRow(row)
+  row.icon = row:CreateTexture(nil, "ARTWORK")
+  row.icon:SetSize(26, 26)
+  row.icon:SetPoint("LEFT", 8, 0)
+  row.kindBar = row:CreateTexture(nil, "ARTWORK")
+  row.kindBar:SetPoint("TOPLEFT", 1, -3)
+  row.kindBar:SetPoint("BOTTOMLEFT", 1, 3)
+  row.kindBar:SetWidth(3)
+  row.count = UI.Text(row, "NumberFontNormalSmall", "RIGHT")
+  row.count:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 1, 0)
+  row.sender = UI.Text(row, T.font)
+  row.sender:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 6, -1)
+  row.sender:SetPoint("RIGHT", -120, 0)
+  row.sender:SetWordWrap(false)
+  row.subject = UI.Text(row, T.font)
+  row.subject:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 6, 1)
+  row.subject:SetPoint("RIGHT", -120, 0)
+  row.subject:SetWordWrap(false)
+  row.subject:SetTextColor(unpack(T.muted))
+  row.value = UI.Text(row, T.font, "RIGHT")
+  row.value:SetPoint("TOPRIGHT", -6, -4)
+  row.left = UI.Text(row, T.font, "RIGHT")
+  row.left:SetPoint("BOTTOMRIGHT", -6, 4)
+
+  row:RegisterForClicks("LeftButtonUp")
+  row:SetScript("OnClick", function(self)
+    local mail = self.mail
+    if not mail then
+      return
+    end
+    if mail.isGM or mail.cod > 0 then
+      MR.Print("C.O.D. and GM mail has to be opened in the game's mailbox (the Blizzard button).")
+      return
+    end
+    MR.Collector.TakeMail(mail.index)
+  end)
+  row:SetScript("OnEnter", function(self)
+    local mail = self.mail
+    if not mail then
+      return
+    end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(" ") -- room for the badge
+    GameTooltip:AddLine(mail.subject ~= "" and mail.subject or mail.sender, 1, 1, 1)
+    GameTooltip:AddLine(mail.sender, unpack(T.muted))
+    if mail.money > 0 then
+      GameTooltip:AddLine(MR.Money(mail.money), 1, 1, 1)
+    end
+    if mail.spent then
+      GameTooltip:AddDoubleLine("Paid", MR.Money(mail.spent), 1, 0.82, 0, 1, 1, 1)
+    end
+    for _, item in ipairs(mail.items) do
+      local color = item.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[item.quality]
+      local r, g, b = 1, 1, 1
+      if color then
+        r, g, b = color.r, color.g, color.b
+      end
+      GameTooltip:AddLine(("%s x%d"):format(item.name or "?", item.count), r, g, b)
+    end
+    if mail.flip then
+      GameTooltip:AddLine("Bought by Profiteer to sell to a vendor", 0.3, 1, 0.3)
+    end
+    GameTooltip:AddLine(" ")
+    if mail.isGM or mail.cod > 0 then
+      GameTooltip:AddLine(("C.O.D. %s: open it in the game's mailbox."):format(MR.Money(mail.cod)), 1, 0.35, 0.35,
+        true)
+    else
+      GameTooltip:AddLine("Click to take everything in this mail.", 0.6, 0.6, 0.6)
+    end
+    GameTooltip:Show()
+    ShowBadge(mail.kind)
+  end)
+  row:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+local function InitRow(row, mail)
+  row.mail = mail
+  local kindColor = T.kinds[mail.kind] or T.kinds.other
+  row.kindBar:SetColorTexture(kindColor[1], kindColor[2], kindColor[3], 0.9)
+  local first = mail.items[1]
+  row.icon:SetTexture(first and first.texture or mail.icon or 134400)
+  row.icon:SetDesaturated(mail.wasRead and mail.money == 0 and #mail.items == 0)
+  row.count:SetText(first and first.count > 1 and first.count or "")
+
+  local sender = mail.sender
+  if mail.flip then
+    sender = sender .. " |cff4dff4d(flip)|r"
+  end
+  row.sender:SetText(sender)
+  row.subject:SetText(mail.subject)
+
+  local value = ""
+  if mail.cod > 0 then
+    value = "|cffff6060COD|r " .. MR.Money(mail.cod)
+  elseif mail.money > 0 then
+    value = MR.Money(mail.money)
+  elseif mail.spent then
+    value = Muted("paid ") .. MR.Money(mail.spent)
+  elseif #mail.items > 1 then
+    value = ("%d items"):format(#mail.items)
+  elseif KIND_LABELS[mail.kind] then
+    value = Muted(KIND_LABELS[mail.kind])
+  end
+  row.value:SetText(value)
+  row.left:SetText(TimeLeft(mail.daysLeft))
+end
+
+local function UpdateList()
+  local items = {}
+  for index = 1, #MR.Inbox.mails do
+    items[#items + 1] = MR.Inbox.mails[index]
+  end
+  list:SetItems(items)
+end
+
+-- Buttons ---------------------------------------------------------------------------------------------
+
+local function UpdateButtons()
+  local running = MR.Collector.IsRunning()
+  openAll:SetEnabled(not running and MR.mailOpen == true)
+  stop:SetEnabled(running)
+end
+
+function CollectTab.Build(page)
+  local summary = UI.Panel(page)
+  summary:SetPoint("TOPLEFT")
+  summary:SetPoint("TOPRIGHT")
+  summary:SetHeight(88)
+  stats.mail = StatCell(summary, 1, 1, "Mail", T.count)
+  stats.gold = StatCell(summary, 2, 1, "Gold in mail", T.money)
+  stats.won = StatCell(summary, 1, 2, "Won from the auction house", T.count)
+  stats.spent = StatCell(summary, 2, 2, "Total spent", T.spent)
+  stats.sales = StatCell(summary, 1, 3, "Gold from sales", T.sales)
+  stats.last = StatCell(summary, 2, 3, "Outbid refunds", T.money)
+
+  openAll = UI.Button(page, "Open All", 110, 26, "primary")
+  openAll:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -8)
+  openAll:SetScript("OnClick", function() MR.Collector.Start() end)
+
+  stop = UI.Button(page, "Stop", 70, 26, "danger")
+  stop:SetPoint("LEFT", openAll, "RIGHT", 6, 0)
+  stop:SetScript("OnClick", function() MR.Collector.Stop("stopped") end)
+
+  local ahOnly = UI.CheckBox(page, "Auction house mail only",
+    "Open All skips mail from players and only takes auction house mail.")
+  ahOnly:SetPoint("LEFT", stop, "RIGHT", 10, 0)
+  ahOnly:SetChecked(MR.Setting("ahOnly"))
+  ahOnly:SetScript("OnClick", function(self) MR.SetSetting("ahOnly", self:GetChecked()) end)
+  MR.On("SETTING_CHANGED", function(key, value)
+    if key == "ahOnly" then
+      ahOnly:SetChecked(value)
+    end
+  end)
+
+  status = UI.Text(page, T.font)
+  status:SetPoint("TOPLEFT", openAll, "BOTTOMLEFT", 0, -8)
+  status:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+  status:SetTextColor(unpack(T.accent))
+
+  local listBack = UI.Panel(page)
+  listBack:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -6)
+  listBack:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+  list = UI.List(listBack, ROW_HEIGHT, CreateRow, InitRow, function(box)
+    box:SetPoint("TOPLEFT", listBack, "TOPLEFT", 2, -2)
+    box:SetPoint("BOTTOMRIGHT", listBack, "BOTTOMRIGHT", -16, 2)
+  end)
+  CollectTab.list = list
+
+  local empty = UI.Text(listBack, T.font, "CENTER")
+  empty:SetPoint("CENTER")
+  empty:SetTextColor(unpack(T.muted))
+  empty:SetText("No mail.")
+
+  MR.On("INBOX_CHANGED", function()
+    UpdateSummary()
+    UpdateList()
+    empty:SetShown(#MR.Inbox.mails == 0)
+  end)
+  MR.On("COLLECT_STATUS", function(text) status:SetText(text) end)
+  MR.On("COLLECT_STARTED", UpdateButtons)
+  MR.On("COLLECT_STOPPED", UpdateButtons)
+  MR.On("MAIL_OPENED", UpdateButtons)
+
+  page:SetScript("OnShow", function()
+    UpdateSummary()
+    UpdateList()
+    UpdateButtons()
+    status:SetText(MR.Collector.status or "")
+    empty:SetShown(#MR.Inbox.mails == 0)
+  end)
+end

@@ -1,0 +1,13 @@
+# Local only, not part of the add-on: working notes
+/PLAN.md
+
+# Build output
+/dist/
+*.zip
+
+# The CurseForge listing text, with notes to self
+/CURSEFORGE.md
+/RELEASE_NOTES.md
+
+# Logo concept sheet (tools/make_logo.py concepts)
+/media/concepts.png

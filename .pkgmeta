@@ -1,0 +1,23 @@
+# Used by the BigWigs packager (.github/workflows/release.yml) to build the CurseForge zip.
+# The add-on lives in a subfolder of the repository, so it's moved to the top of the zip,
+# and the files that aren't part of the add-on are left out.
+package-as: Pmail
+
+move-folders:
+  Pmail/Pmail: Pmail
+
+ignore:
+  - README.md
+  - CHANGELOG.md
+  - media
+  - tools
+  # still used as the release notes: the packager reads them from the repository, not from the zip
+  - RELEASE_NOTES.md
+
+# RELEASE_NOTES.md is made by the workflow from CHANGELOG.md: just the section for the version being released.
+manual-changelog:
+  filename: RELEASE_NOTES.md
+  markup-type: markdown
+
+# CurseForge relations (project slugs) would go here as "optional-dependencies:". Auctionator: Profiteer is
+# optional, but its slug isn't known yet, so the relation is set by hand on the CurseForge project page.

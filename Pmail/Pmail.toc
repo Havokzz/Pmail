@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Pmail
+## Notes: A simple mailbox: Open All keeps going while items still stack in your bags, shows the gold waiting and what your auction wins cost, and completes alt and guild names when sending. Works alongside Auctionator: Profiteer.
+## Version: @project-version@
+## Author: Havokzz
+## X-License: All Rights Reserved
+## IconTexture: Interface\AddOns\Pmail\Media\logo
+## SavedVariables: PmailDB
+## OptionalDeps: Auctionator_VendorSniper
+## Category: Inventory
+
+Core.lua
+Contacts.lua
+Inbox.lua
+Collector.lua
+UI\Widgets.lua
+UI\Window.lua
+UI\CollectTab.lua
+UI\SendTab.lua
