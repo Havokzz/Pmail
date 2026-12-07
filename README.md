@@ -2,7 +2,7 @@
 
 ![Pmail](media/logo.png)
 
-A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game's mailbox with two tabs, **Collect** and **Send**, and it's built around the auction house.
+A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game's mailbox with two tabs, **Collect** and **Send**, and it's built around the auction house. The window is fully movable: drag it anywhere and it opens there every time.
 
 ## Collect
 
