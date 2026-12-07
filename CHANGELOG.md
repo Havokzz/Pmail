@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## 1.0
 
 - Collect and Send tabs in place of the game's mailbox.
 - Open All keeps going while items still fit on stacks in your bags, and Stop halts it.
