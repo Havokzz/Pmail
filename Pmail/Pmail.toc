@@ -4,6 +4,7 @@
 ## Version: @project-version@
 ## Author: Havokzz
 ## X-License: All Rights Reserved
+## X-Curse-Project-ID: 1858125
 ## IconTexture: Interface\AddOns\Pmail\Media\logo
 ## SavedVariables: PmailDB
 ## OptionalDeps: Auctionator_VendorSniper
