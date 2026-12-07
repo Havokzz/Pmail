@@ -7,12 +7,15 @@ local _, MR = ...
 -- stacks of the same item already in the bags have room for all of it. So 40 stacks of cloth keep coming
 -- while your cloth stacks have room, gold is always taken, and only what really doesn't fit stays behind.
 --
--- One request at a time: after taking an item we wait for the bags to update (and for the game to say the
--- mail command is done) before looking again, so the free-room count is never stale. If the game still
+-- One request at a time, and each one answered before the next: the inbox has to update (or the game has
+-- to refuse it, MAIL_FAILED) and, after an item, the bags too. Asking again before the inbox list caught
+-- up asked for the same attachment twice, or for a mail that had moved up the list, and the server
+-- answered "The item was not found" or "Internal mail database error" (log of 2026-12-07). What was
+-- collected is only counted once the game has answered. If the game still
 -- refuses an item (MAIL_FAILED), that item is skipped until the bags change.
 --
 -- Every request is counted per attachment (sender, subject, slot, item). One that's been asked for
--- MAX_TRIES times and is still there is given up on for this run, so a mail the game won't hand over
+-- MAX_TRIES times in a row without being taken is given up on for this run, so a mail the game won't hand over
 -- (a unique item you already have, an error with no MAIL_FAILED) can't keep Open All going forever.
 -- The game's error text (UI_ERROR_MESSAGE) is kept to say why.
 
@@ -38,6 +41,35 @@ local nextStep = 0
 local skipped = 0      -- attachments left behind in the last pass (no room)
 local MAX_TRIES = 3
 local STALL = 15       -- seconds with no request going out (and no wait for the server) = stalled
+local CONFIRM_WAIT = 3 -- longest wait for the game to answer a request (the inbox updating, or MAIL_FAILED)
+local FAIL_BACKOFF = 1 -- pause after the game refuses a request, so a busy mail server can catch up
+local awaiting         -- GetTime() deadline while a request is unanswered
+local Confirmed        -- (defined below the ticker)
+
+-- How many listed mails still hold what `p` asks for: mails from the same sender with the same subject
+-- that still have that gold, or that item and count in that slot. Several identical auction mails are
+-- common (five "Auction won: Mageweave Cloth"), so the request counts as done when this number drops,
+-- not when the mail list merely updates: MAIL_INBOX_UPDATE comes several times per request, and the
+-- first one can still show the attachment (log of 2026-12-07 21:35).
+local function StillThere(p)
+  local n = 0
+  for index = 1, GetInboxNumItems() or 0 do
+    local _, _, sender, subject, money = GetInboxHeaderInfo(index)
+    if sender == p.sender and subject == p.subject then
+      if p.money then
+        if money == p.money then
+          n = n + 1
+        end
+      else
+        local _, itemID, _, count = GetInboxItem(index, p.slot)
+        if itemID == p.itemID and (count or 1) == p.count then
+          n = n + 1
+        end
+      end
+    end
+  end
+  return n
+end
 local lastActivity = 0
 local tries = {}       -- [attachment key] = requests sent this run
 local givenUp = {}     -- [attachment key] = true: asked MAX_TRIES times, still there
@@ -126,7 +158,7 @@ function Collector.Stop(reason)
   if not running then
     return
   end
-  running, target, pending, waitBags = false, nil, nil, nil
+  running, target, pending, waitBags, awaiting = false, nil, nil, nil, nil
   ticker:Hide()
   local s = Collector.session
   local stuck = 0
@@ -165,7 +197,7 @@ local function Begin(mailTarget)
   if running then
     Collector.Stop("stopped")
   end
-  running, target, pending, waitBags = true, mailTarget, nil, nil
+  running, target, pending, waitBags, awaiting = true, mailTarget, nil, nil, nil
   wipe(failed)
   wipe(tries)
   wipe(givenUp)
@@ -256,7 +288,8 @@ local function TakeNext()
               MR.Log("collect", "gave up on %d copper from %s (%d tries)", money, mailKey, MAX_TRIES)
               skipped = skipped + 1
             else
-              pending = { money = money, kind = MoneyKind(kind) }
+              pending = { money = money, kind = MoneyKind(kind), sender = sender, subject = subject, key = key }
+              pending.before = StillThere(pending)
               MR.Log("collect", "take money: mail %d (%s), %d copper, try %d", index, mailKey, money, tries[key])
               TakeInboxMoney(index)
               return true
@@ -281,7 +314,9 @@ local function TakeNext()
                     mailKey, slot, MAX_TRIES)
                   skipped = skipped + 1
                 else
-                  pending = { itemID = itemID, count = count or 1, kind = ItemKind(kind) }
+                  pending = { itemID = itemID, count = count or 1, kind = ItemKind(kind), sender = sender,
+                    subject = subject, slot = slot, key = key }
+                  pending.before = StillThere(pending)
                   MR.Log("collect", "take item: mail %d (%s) slot %d, %s (%s) x%s, try %d, free %d, stack room %d",
                     index, mailKey, slot, tostring(name), tostring(itemID), tostring(count), tries[key], room.free,
                     itemID and room.stacks[itemID] or 0)
@@ -367,26 +402,52 @@ ticker:SetScript("OnUpdate", function()
   if commandPending then
     return
   end
+  if awaiting then
+    if pending and StillThere(pending) < pending.before then
+      Confirmed() -- it's gone from the mail: taken
+      nextStep = math.max(nextStep, now + STEP)
+      return
+    end
+    if now < awaiting then
+      lastActivity = now -- waiting for the game's answer
+      return
+    end
+    MR.Log("collect", "no answer to the last request after %ds", CONFIRM_WAIT)
+    awaiting, pending = nil, nil
+  end
   lastActivity = now
   waitBags = nil
   pending = nil
   nextStep = now + STEP
   if TakeNext() then
-    local s, p = Collector.session, pending
-    if p.money then
-      s.money = s.money + p.money
-      if p.kind == "sale" then
-        s.sales = s.sales + p.money
-      end
-      MR.Fire("MONEY_TAKEN", p.money, p.kind)
-    else
-      s.items = s.items + 1
-      MR.Fire("ITEM_TAKEN", p.itemID, p.count, p.kind)
-    end
-    SetStatus(("Collecting... %s, %d item%s so far."):format(MR.Money(s.money), s.items,
-      s.items == 1 and "" or "s"))
+    awaiting = now + CONFIRM_WAIT
   end
 end)
+
+-- The game took what was asked for: count it.
+function Confirmed()
+  local p = pending
+  awaiting, pending = nil, nil
+  if not (running and p) then
+    return
+  end
+  -- Identical mails (five "Auction won: Mageweave Cloth" x1) share one key, so a take that worked
+  -- clears its count: only requests the game didn't carry out count toward giving up.
+  tries[p.key] = nil
+  MR.Log("collect", "taken: %s", p.money and (p.money .. " copper") or (tostring(p.itemID) .. " x" .. p.count))
+  local s = Collector.session
+  if p.money then
+    s.money = s.money + p.money
+    if p.kind == "sale" then
+      s.sales = s.sales + p.money
+    end
+    MR.Fire("MONEY_TAKEN", p.money, p.kind)
+  else
+    s.items = s.items + 1
+    MR.Fire("ITEM_TAKEN", p.itemID, p.count, p.kind)
+  end
+  SetStatus(("Collecting... %s, %d item%s so far."):format(MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
+end
 
 -- Events ------------------------------------------------------------------------------------------------
 
@@ -405,21 +466,17 @@ events:SetScript("OnEvent", function(_, event, itemID, message)
     waitBags = nil
     wipe(failed)
   elseif event == "MAIL_FAILED" then
-    -- the last request was refused: take back what it added to the totals
+    -- the last request was refused: nothing to count, and give the server a moment before the next one
     waitBags = nil
-    local p, s = pending, Collector.session
-    if p and p.money then
-      s.money = s.money - p.money
-      if p.kind == "sale" then
-        s.sales = s.sales - p.money
-      end
-    elseif p then
-      s.items = s.items - 1
+    local p = pending
+    if awaiting then
+      awaiting = nil
+      nextStep = GetTime() + FAIL_BACKOFF
     end
     local refused = itemID or (p and p.itemID)
     MR.Log("collect", "MAIL_FAILED item %s (pending %s)", tostring(itemID),
       p and (p.money and (p.money .. " copper") or tostring(p.itemID)) or "nothing")
-    if refused then
+    if refused and p then
       failed[refused] = true
     end
     pending = nil

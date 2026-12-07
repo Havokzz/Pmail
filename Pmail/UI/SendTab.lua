@@ -202,6 +202,54 @@ local function MoneyValue()
   return g * 10000 + math.min(s, 99) * 100 + math.min(c, 99)
 end
 
+-- Subject ----------------------------------------------------------------------------------------------
+-- The game won't send mail without a subject, so an empty one fills itself in, as the game's own mailbox
+-- does: the first attachment's name, or the gold amount ("12g 50s") when only gold is sent. It keeps
+-- following the attachments and the gold until you type a subject of your own.
+
+local autoSubject -- the subject we filled in; anything else in the box is the player's own
+
+-- "12g 50s 3c", leaving out the parts that are 0
+local function MoneyText(copper)
+  local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = g .. "g" end
+  if s > 0 then parts[#parts + 1] = s .. "s" end
+  if c > 0 then parts[#parts + 1] = c .. "c" end
+  return table.concat(parts, " ")
+end
+
+local function SubjectFor()
+  for i = 1, SLOTS do
+    if HasSendMailItem and HasSendMailItem(i) then
+      local name = GetSendMailItem(i)
+      if name then
+        return name
+      end
+    end
+  end
+  local money = MoneyValue()
+  if money > 0 and not cod then
+    return MoneyText(money)
+  end
+  return ""
+end
+
+local function RefreshSubject()
+  if not subjectBox then
+    return
+  end
+  local current = subjectBox:GetText() or ""
+  if current ~= "" and current ~= autoSubject then
+    return -- the player's own subject
+  end
+  local subject = SubjectFor()
+  autoSubject = subject ~= "" and subject or nil
+  if subject ~= current then
+    subjectBox:SetText(subject)
+  end
+end
+
 -- Attachments ------------------------------------------------------------------------------------------
 
 local function UpdateSlots()
@@ -220,6 +268,7 @@ local function UpdateSlots()
   end
   local price = GetSendMailPrice and GetSendMailPrice() or 30
   postage:SetText(("Postage: %s"):format(MR.Money(price)))
+  RefreshSubject()
   return count
 end
 
@@ -280,6 +329,7 @@ local function SetStatus(text, bad)
 end
 
 local function Clear()
+  autoSubject = nil
   subjectBox:SetText("")
   bodyBox:SetText("")
   goldBox:SetText("")
@@ -300,6 +350,7 @@ local function SetCOD(value)
     codHint:SetText("Gold sent with the mail.")
     codHint:SetTextColor(unpack(T.muted))
   end
+  RefreshSubject() -- a C.O.D. amount isn't a subject
 end
 
 local function Send()
@@ -330,16 +381,8 @@ local function Send()
   end
   local subject = strtrim(subjectBox:GetText() or "")
   if subject == "" then
-    if items > 0 then
-      for i = 1, SLOTS do
-        if HasSendMailItem(i) then
-          subject = (GetSendMailItem(i)) or "Items"
-          break
-        end
-      end
-    elseif money > 0 then
-      subject = "Gold"
-    else
+    subject = SubjectFor()
+    if subject == "" then
       subject = "Hi"
     end
   end
@@ -524,6 +567,9 @@ function SendTab.Build(page)
   toBox:SetScript("OnEnterPressed", Accept)
   subjectBox:SetScript("OnTabPressed", function() bodyBox:SetFocus() end)
   subjectBox:SetScript("OnEnterPressed", function() bodyBox:SetFocus() end)
+  for _, box in ipairs({ goldBox, silverBox, copperBox }) do
+    box:SetScript("OnTextChanged", RefreshSubject)
+  end
   goldBox:SetScript("OnTabPressed", function() silverBox:SetFocus() end)
   silverBox:SetScript("OnTabPressed", function() copperBox:SetFocus() end)
   copperBox:SetScript("OnTabPressed", function() toBox:SetFocus() end)

@@ -116,19 +116,20 @@ function MR.Realm()
   return realm ~= "" and realm or "Forever"
 end
 
--- Money as "12g 3s 40c" with coin icons; zero shows as "0c".
+-- Money with the game's gold, silver and copper coin icons ("12[g] 3[s] 40[c]"), leaving out the parts that
+-- are 0 (zero shows as "0[c]"). Drawn here rather than with GetCoinTextureString, which shows plain
+-- letters on Forever.
+local COIN = "|TInterface\\MoneyFrame\\UI-%sIcon:0:0:2:0|t"
+local GOLD, SILVER, COPPER = COIN:format("Gold"), COIN:format("Silver"), COIN:format("Copper")
+
 function MR.Money(copper)
   copper = math.floor(copper or 0)
-  if GetCoinTextureString then
-    return GetCoinTextureString(copper)
-  end
   local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
-  if g > 0 then
-    return ("%dg %ds %dc"):format(g, s, c)
-  elseif s > 0 then
-    return ("%ds %dc"):format(s, c)
-  end
-  return ("%dc"):format(c)
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = (BreakUpLargeNumbers and BreakUpLargeNumbers(g) or g) .. GOLD end
+  if s > 0 then parts[#parts + 1] = s .. SILVER end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = c .. COPPER end
+  return table.concat(parts, " ")
 end
 
 function MR.ClassColor(classFile)

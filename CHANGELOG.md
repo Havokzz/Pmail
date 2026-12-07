@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- An empty subject fills in with the attached item's name, or the gold amount when you only send gold.
+- Gold, silver and copper show with their coin icons.
+- Fixed: Open All could give up on good mail ("Internal mail database error"), or leave some of several identical auction mails behind. It now checks each take went through before the next.
+
 ## 1.0.0
 
 - Collect and Send tabs in place of the game's mailbox.
