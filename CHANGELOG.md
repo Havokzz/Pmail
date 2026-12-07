@@ -11,4 +11,4 @@
 - Mail tooltips show what kind of mail it is in a coloured box.
 - Troubleshooting log with /pmail log on.
 - Drag the title bar to move the window; right-click it to put it back over the mailbox.
-- New logo: a parchment envelope with a red M and a gold coin.
+- Closes when you walk away from the mailbox, like the game's own.

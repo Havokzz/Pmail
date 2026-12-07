@@ -185,25 +185,64 @@ function Inbox.ReadSoon()
   end)
 end
 
+-- Opening and closing follow the game's own mailbox. The mailbox can end several ways, and not every one
+-- sends MAIL_CLOSED: walking away ends the interaction (PLAYER_INTERACTION_MANAGER_FRAME_HIDE), which
+-- hides MailFrame; Escape and other windows taking its place hide MailFrame too. Any of them closes Pmail.
+
+local MAIL_INTERACTION = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo
+
+local function Opened(how)
+  if MR.mailOpen then
+    return
+  end
+  MR.mailOpen = true
+  MR.Log("mail", "mailbox opened (%s)", how)
+  MR.Fire("MAIL_OPENED")
+  if CheckInbox then
+    CheckInbox()
+  end
+  Inbox.ReadSoon()
+end
+
+local function Closed(how)
+  if not MR.mailOpen then
+    return
+  end
+  MR.mailOpen = false
+  MR.Log("mail", "mailbox closed (%s)", how)
+  MR.Fire("MAIL_CLOSED")
+end
+
+-- MailFrame belongs to Blizzard_MailFrame, which may load after us: hook it the first time it exists
+local hooked = false
+local function HookMailFrame()
+  if hooked or not MailFrame then
+    return
+  end
+  hooked = true
+  MailFrame:HookScript("OnHide", function() Closed("MailFrame hidden") end)
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("MAIL_SHOW")
 events:RegisterEvent("MAIL_CLOSED")
 events:RegisterEvent("MAIL_INBOX_UPDATE")
-events:SetScript("OnEvent", function(_, event)
+events:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+events:RegisterEvent("ADDON_LOADED")
+events:SetScript("OnEvent", function(_, event, arg)
   if event == "MAIL_SHOW" then
-    MR.mailOpen = true
-    MR.Log("mail", "mailbox opened")
-    MR.Fire("MAIL_OPENED")
-    if CheckInbox then
-      CheckInbox()
-    end
-    Inbox.ReadSoon()
+    HookMailFrame()
+    -- a close we didn't hear about would otherwise stop this visit from opening the window
+    Closed("missed close")
+    Opened("MAIL_SHOW")
   elseif event == "MAIL_CLOSED" then
-    if MR.mailOpen then
-      MR.mailOpen = false
-      MR.Log("mail", "mailbox closed")
-      MR.Fire("MAIL_CLOSED")
+    Closed("MAIL_CLOSED")
+  elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+    if arg == MAIL_INTERACTION then
+      Closed("walked away")
     end
+  elseif event == "ADDON_LOADED" then
+    HookMailFrame()
   elseif event == "MAIL_INBOX_UPDATE" then
     if MR.mailOpen then
       Inbox.ReadSoon()
