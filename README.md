@@ -54,10 +54,7 @@ Pmail is a companion to [Auctionator: Profiteer](https://www.curseforge.com/proj
 - `/pmail ahonly` turns "auction house mail only" on or off.
 - `/pmail reset` puts the window back over the mailbox.
 - `/pmail log on` keeps a troubleshooting log. Include it when you report a bug.
-## Install
 
-Download it from CurseForge, or copy the `Pmail` folder into `World of Warcraft\_forever_\Interface\AddOns`.
+---
 
-## License
-
-All Rights Reserved. See [Pmail/LICENSE](Pmail/LICENSE).
+Pmail is a fan-made add-on for WoW Forever, not affiliated with or endorsed by Blizzard Entertainment. All Rights Reserved.

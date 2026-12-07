@@ -18,6 +18,3 @@ ignore:
 manual-changelog:
   filename: RELEASE_NOTES.md
   markup-type: markdown
-
-# CurseForge relations (project slugs) would go here as "optional-dependencies:". Auctionator: Profiteer is
-# optional, but its slug isn't known yet, so the relation is set by hand on the CurseForge project page.

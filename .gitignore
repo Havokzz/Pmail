@@ -1,16 +1,14 @@
-# Local only, not part of the add-on: working notes
+# Local only, not part of the add-on: working notes and the CurseForge listing text
 /PLAN.md
+/CURSEFORGE.md
 
-# Build output
+# Build output (tools/package.py)
 /dist/
 *.zip
 
-# The CurseForge listing text, with notes to self
-/CURSEFORGE.md
+# Unedited screenshots (may show character names); only the edited copies in media/screenshots are shared
+/media/screenshots/raw/
 /RELEASE_NOTES.md
 
 # Logo concept sheet (tools/make_logo.py concepts)
 /media/concepts.png
-
-# Raw recordings and unedited screenshots: only the edited copies in media/screenshots are shared
-/media/clips/
