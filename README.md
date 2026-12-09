@@ -22,7 +22,7 @@ A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game
 
 - **Names complete as you type:** your alts, your recent recipients, your guild and your friends, with arrow keys and Tab to pick.
 - **Alts** and **Guild** buttons under the name box list everyone to click on. **Last** fills in who you mailed last.
-- Right-click items in your bags to attach them, up to 12.
+- Right-click items in your bags to attach them, up to 12. **Alt+right-click** one to attach every stack of it at once.
 - **Send gold** or **C.O.D.**: the same boxes either send gold or charge the other player for the attachments.
 
 ## Works with Auctionator: Profiteer

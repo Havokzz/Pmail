@@ -17,6 +17,7 @@ _G.Pmail = MR -- global table, so other add-ons can reach MR.API
 local DEFAULTS = {
   ahOnly = false,      -- Open All only takes auction house mail
   sound = true,        -- a sound when Open All finishes
+  theme = "dark",      -- "dark" or "light"
 }
 
 -- Events ---------------------------------------------------------------------------------------------
@@ -188,6 +189,9 @@ loader:SetScript("OnEvent", function(_, event, arg)
       PmailDB.version = 2
     end
     MR.Fire("DB_READY")
+    if MR.UI and MR.UI.SetTheme then
+      MR.UI.SetTheme(MR.Setting("theme"))
+    end
   elseif event == "PLAYER_LOGIN" then
     WatchErrors()
     LogSessionStart()
@@ -263,6 +267,11 @@ SlashCmdList.PMAIL = function(msg)
         MR.Print("nothing is drawn over the window")
       end
     end
+  elseif msg == "theme" or msg == "theme dark" or msg == "theme light" then
+    local name = msg:match("theme (%a+)") or (MR.Setting("theme") == "light" and "dark" or "light")
+    MR.SetSetting("theme", name)
+    MR.UI.SetTheme(name)
+    MR.Print("%s theme.", name == "light" and "Light" or "Dark")
   elseif msg == "reset" then
     PmailDB.point = nil
     if MR.Window then MR.Window.Place() end
@@ -275,6 +284,7 @@ SlashCmdList.PMAIL = function(msg)
       MR.Setting("ahOnly") and "on" or "off")
     MR.Print("/pmail blizzard - switch to the game's own mailbox until the next visit")
     MR.Print("/pmail reset - put the window back over the mailbox")
+    MR.Print("/pmail theme - switch between the dark and light look")
     MR.Print("/pmail forget - clear the recent recipients list")
     MR.Print("/pmail log on|off|clear - troubleshooting log (now %s, %d lines)", MR.Logging() and "on" or "off",
       #PmailDB.log)

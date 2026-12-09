@@ -44,7 +44,7 @@ function Window.Select(id)
 end
 
 local function Create()
-  frame = UI.Panel(UIParent, T.background, T.edge)
+  frame = UI.Panel(UIParent, "background", "edge")
   frame:SetSize(WIDTH, HEIGHT)
   frame:SetFrameStrata("DIALOG")
   frame:SetFrameLevel(50) -- above other add-ons' HIGH frames (guide windows) that would show through
@@ -57,7 +57,7 @@ local function Create()
   -- the title bar is the drag handle
   local handle = CreateFrame("Frame", nil, frame)
   handle:SetPoint("TOPLEFT", 1, -1)
-  handle:SetPoint("TOPRIGHT", -100, -1) -- stops short of the Blizzard and close buttons
+  handle:SetPoint("TOPRIGHT", -160, -1) -- stops short of the theme, Blizzard and close buttons
   handle:SetHeight(30)
   handle:EnableMouse(true)
   handle:RegisterForDrag("LeftButton")
@@ -87,13 +87,15 @@ local function Create()
   band:SetPoint("TOPLEFT", 1, -1)
   band:SetPoint("TOPRIGHT", -1, -1)
   band:SetHeight(30)
-  band:SetColorTexture(1, 1, 1, 1)
-  local left, right = T.header[1], T.header[2]
-  if band.SetGradient and CreateColor then
-    band:SetGradient("HORIZONTAL", CreateColor(unpack(left)), CreateColor(unpack(right)))
-  else
-    band:SetColorTexture(unpack(left))
-  end
+  UI.Skin(function()
+    local left, right = T.header[1], T.header[2]
+    if band.SetGradient and CreateColor then
+      band:SetColorTexture(1, 1, 1, 1)
+      band:SetGradient("HORIZONTAL", CreateColor(unpack(left)), CreateColor(unpack(right)))
+    else
+      band:SetColorTexture(unpack(left))
+    end
+  end)
   local icon = frame:CreateTexture(nil, "ARTWORK")
   icon:SetSize(26, 26)
   icon:SetPoint("TOPLEFT", 6, -3)
@@ -101,8 +103,8 @@ local function Create()
   icon:SetTexCoord(4 / 128, 124 / 128, 4 / 128, 124 / 128) -- the art without the texture's margin
   local title = UI.Text(frame, T.fontTitle)
   title:SetPoint("LEFT", icon, "RIGHT", 6, 0)
-  -- "P" in the envelope's red, "mail" in parchment, like the logo
-  title:SetText(T.titleP .. "P|r" .. T.titleRest .. "mail|r")
+  -- "P" in the envelope's red, "mail" in parchment (dark ink on the light theme), like the logo
+  UI.Skin(function() title:SetText(UI.Hex("titleP") .. "P|r" .. UI.Hex("titleRest") .. "mail|r") end)
 
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
@@ -121,6 +123,19 @@ local function Create()
     GameTooltip:Show()
   end)
   blizzard:HookScript("OnLeave", GameTooltip_Hide)
+
+  -- Light / Dark: names the theme it switches to
+  local theme = UI.Button(frame, "", 52, 18)
+  theme:SetPoint("RIGHT", blizzard, "LEFT", -4, 0)
+  UI.Skin(function() theme:SetText(T.name == "light" and "Dark" or "Light") end)
+  theme:SetScript("OnClick", function() Window.ToggleTheme() end)
+  theme:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(T.name == "light" and "Dark theme" or "Light theme", 1, 1, 1)
+    GameTooltip:AddLine("Switch Pmail's look. Also /pmail theme.", nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  theme:HookScript("OnLeave", GameTooltip_Hide)
 
   for i, name in ipairs({ "Collect", "Send" }) do
     local tab = UI.Button(frame, name, 100, 24, "tab")
@@ -179,6 +194,13 @@ function Window.ResetPosition()
   PmailDB.point = nil
   MR.Log("window", "position reset")
   Window.Place()
+end
+
+function Window.ToggleTheme()
+  local name = T.name == "light" and "dark" or "light"
+  MR.SetSetting("theme", name)
+  UI.SetTheme(name)
+  MR.Log("window", "theme: %s", name)
 end
 
 function Window.ShowBlizzard()

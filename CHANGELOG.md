@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- Light theme: switch between dark and light with the button in the title bar, or /pmail theme.
+- Alt+right-click an item in your bags on the Send tab to attach every stack of it.
+- The automatic subject says how many of the item the mail holds, e.g. "Runecloth (180)".
+
 ## 1.0.1
 
 - An empty subject fills in with the attached item's name, or the gold amount when you only send gold.

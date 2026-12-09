@@ -20,6 +20,8 @@ local suggest, picker
 local slots = {}
 local cod = false -- money boxes are a C.O.D. charge rather than gold sent
 local codButtons, codHint
+local AttachAll -- (defined with the sending code below)
+local sendPage
 
 -- Suggestions under the To box -------------------------------------------------------------------------
 
@@ -41,13 +43,13 @@ end
 
 local function SourceColor(source)
   if source == "Alt" then
-    return "|cff66ccff"
+    return UI.Hex("sourceAlt")
   elseif source == "Guild" then
-    return "|cff40ff40"
+    return UI.Hex("sourceGuild")
   elseif source == "Friend" then
-    return "|cffffcc66"
+    return UI.Hex("sourceFriend")
   end
-  return "|cff999999"
+  return UI.Hex("muted")
 end
 
 local function ShowSuggest()
@@ -86,7 +88,7 @@ local function MoveSelection(delta)
 end
 
 local function BuildSuggest(parent)
-  suggest = UI.Panel(parent, T.background, T.accent and { T.accent[1], T.accent[2], T.accent[3], 0.6 })
+  suggest = UI.Panel(parent, "background", "accentSoft")
   suggest:SetFrameStrata("FULLSCREEN_DIALOG") -- above the window and its boxes
   suggest:SetPoint("TOPLEFT", toBox.holder, "BOTTOMLEFT", 0, -1)
   suggest:SetPoint("TOPRIGHT", toBox.holder, "BOTTOMRIGHT", 0, -1)
@@ -98,10 +100,12 @@ local function BuildSuggest(parent)
     row:SetPoint("TOPRIGHT", -2, -2 - (i - 1) * 20)
     row.selected = row:CreateTexture(nil, "BACKGROUND")
     row.selected:SetAllPoints()
-    row.selected:SetColorTexture(unpack(T.rowSelected))
     local hover = row:CreateTexture(nil, "HIGHLIGHT")
     hover:SetAllPoints()
-    hover:SetColorTexture(unpack(T.rowHover))
+    UI.Skin(function()
+      row.selected:SetColorTexture(unpack(T.rowSelected))
+      hover:SetColorTexture(unpack(T.rowHover))
+    end)
     row.name = UI.Text(row, T.font)
     row.name:SetPoint("LEFT", 6, 0)
     row.source = UI.Text(row, T.font, "RIGHT")
@@ -120,11 +124,11 @@ end
 -- Alts / Guild picker ----------------------------------------------------------------------------------
 
 local function BuildPicker(parent)
-  picker = UI.Panel(parent, T.background, T.edge)
+  picker = UI.Panel(parent, "background", "edge")
   picker:SetFrameStrata("FULLSCREEN_DIALOG") -- above the window and its boxes
   picker:SetSize(220, 260)
   picker:EnableMouse(true)
-  picker.title = UI.Text(picker, T.fontLarge)
+  picker.title = UI.Color(UI.Text(picker, T.fontLarge), "title")
   picker.title:SetPoint("TOPLEFT", 8, -8)
   local close = CreateFrame("Button", nil, picker, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
@@ -140,9 +144,9 @@ local function BuildPicker(parent)
     row.entry = entry
     row.name:SetText(MR.ColoredName(entry.name, entry.class))
     if entry.online ~= nil then
-      row.info:SetText(entry.online and "|cff40ff40online|r" or "")
+      row.info:SetText(entry.online and (UI.Hex("good") .. "online|r") or "")
     else
-      row.info:SetText(entry.level and ("|cff999999%d|r"):format(entry.level) or "")
+      row.info:SetText(entry.level and (UI.Hex("muted") .. entry.level .. "|r") or "")
     end
   end, function(box)
     box:SetPoint("TOPLEFT", 4, -30)
@@ -152,7 +156,7 @@ local function BuildPicker(parent)
   picker.empty = UI.Text(picker, T.font, "CENTER")
   picker.empty:SetPoint("TOPLEFT", 12, -40)
   picker.empty:SetPoint("RIGHT", -12, 0)
-  picker.empty:SetTextColor(unpack(T.muted))
+  UI.Color(picker.empty, "muted")
   picker:Hide()
 end
 
@@ -183,7 +187,7 @@ end
 
 -- Money ------------------------------------------------------------------------------------------------
 
-local function MoneyBox(parent, width, label, color)
+local function MoneyBox(parent, width, label, colorKey)
   local box = UI.EditBox(parent, width, 22)
   box:SetNumeric(true)
   box:SetMaxLetters(label == "g" and 7 or 2)
@@ -191,7 +195,8 @@ local function MoneyBox(parent, width, label, color)
   box:SetTextInsets(0, 12, 0, 0)
   local coin = UI.Text(box.holder, T.font)
   coin:SetPoint("RIGHT", -4, 0)
-  coin:SetText(color .. label .. "|r")
+  coin:SetText(label)
+  UI.Color(coin, colorKey)
   return box
 end
 
@@ -219,14 +224,23 @@ local function MoneyText(copper)
   return table.concat(parts, " ")
 end
 
+-- The first attachment's name with how many of it the mail holds in all, "Runecloth (180)" (no number for
+-- a single one), like the auction house's own mail subjects.
 local function SubjectFor()
+  local name, itemID, total
   for i = 1, SLOTS do
     if HasSendMailItem and HasSendMailItem(i) then
-      local name = GetSendMailItem(i)
-      if name then
-        return name
+      local slotName, slotItemID, _, count = GetSendMailItem(i)
+      if not name and slotName then
+        name, itemID, total = slotName, slotItemID, 0
+      end
+      if name and slotItemID == itemID then
+        total = total + (count or 1)
       end
     end
+  end
+  if name then
+    return total > 1 and ("%s (%d)"):format(name, total) or name
   end
   local money = MoneyValue()
   if money > 0 and not cod then
@@ -295,7 +309,10 @@ local function BuildSlots(parent, anchor)
     slot:RegisterForDrag("LeftButton")
     local function Click() ClickSendMailItemButton(i) end
     slot:SetScript("OnClick", function(_, button)
-      if button == "RightButton" and HasSendMailItem(i) then
+      if button == "RightButton" and IsAltKeyDown() and HasSendMailItem(i) then
+        -- Alt+right-click an attachment: attach every other stack of it from the bags too
+        AttachAll(select(2, GetSendMailItem(i)))
+      elseif button == "RightButton" and HasSendMailItem(i) then
         -- right-click puts it straight back in the bags
         ClickSendMailItemButton(i, true)
       else
@@ -309,10 +326,12 @@ local function BuildSlots(parent, anchor)
       if HasSendMailItem(i) then
         GameTooltip:SetSendMailItem(i)
         GameTooltip:AddLine("Right-click to take it off.", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine("Alt+right-click to attach every stack of it.", 0.6, 0.6, 0.6)
         GameTooltip:Show()
       else
         GameTooltip:SetText("Attachment", 1, 1, 1)
-        GameTooltip:AddLine("Right-click an item in your bags, or drop one here.", nil, nil, nil, true)
+        GameTooltip:AddLine("Right-click an item in your bags, or drop one here. Alt+right-click an item in your"
+          .. " bags to attach every stack of it.", nil, nil, nil, true)
         GameTooltip:Show()
       end
     end)
@@ -325,7 +344,132 @@ end
 
 local function SetStatus(text, bad)
   statusText:SetText(text or "")
+  statusText.bad = bad
   statusText:SetTextColor(unpack(bad and T.bad or T.good))
+end
+
+-- Attach every stack ------------------------------------------------------------------------------------
+-- Alt+right-click a stack in the bags (or an attachment) and every stack of that item goes in, up to the 12
+-- attachment slots, all in the same frame: each stack is picked up from the bag and dropped in the next
+-- free slot, and the game attaches it there and then. Slots filled this run are remembered, in case the
+-- game's own slot list hasn't caught up yet (dropping a stack on a filled slot would swap them). A stack
+-- the game won't take is put back and tried again next frame, up to 3 times.
+
+local BAGS = {}
+for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
+  BAGS[#BAGS + 1] = bag
+end
+local MAX_ATTACH_TRIES = 3
+local queue, queueName, queueAdded, queueTotal = {}, nil, 0, 0
+local usedSlots = {} -- send slots filled this run
+local attacher = CreateFrame("Frame")
+attacher:Hide()
+
+local function FreeSendSlot()
+  for i = 1, SLOTS do
+    if not usedSlots[i] and not HasSendMailItem(i) then
+      return i
+    end
+  end
+end
+
+local function FinishAttaching(stoppedFull)
+  attacher:Hide()
+  local left = #queue
+  wipe(queue)
+  if queueTotal == 0 then
+    return
+  end
+  if stoppedFull and left > 0 then
+    SetStatus(("Attached %d stack%s of %s. %d more didn't fit: send this, then Alt+right-click again."):format(
+      queueAdded, queueAdded == 1 and "" or "s", queueName or "it", left), true)
+  else
+    SetStatus(("Attached %d stack%s of %s."):format(queueAdded, queueAdded == 1 and "" or "s", queueName or "it"))
+  end
+  MR.Log("send", "attach all %s: %d of %d stacks, %d left", tostring(queueName), queueAdded, queueTotal, left)
+end
+
+attacher:SetScript("OnUpdate", function()
+  if not (sendPage and sendPage:IsVisible()) then
+    FinishAttaching(false)
+    return
+  end
+  while queue[1] do
+    if CursorHasItem() then
+      return -- something's on the cursor: wait for the next frame
+    end
+    local stack = queue[1]
+    local info = C_Container.GetContainerItemInfo(stack.bag, stack.slot)
+    if not (info and info.itemID == stack.itemID) or info.isLocked then
+      table.remove(queue, 1) -- moved, or attached already
+    else
+      local slot = FreeSendSlot()
+      if not slot then
+        FinishAttaching(true)
+        return
+      end
+      C_Container.PickupContainerItem(stack.bag, stack.slot)
+      ClickSendMailItemButton(slot)
+      if CursorHasItem() then
+        ClearCursor() -- not taken: back to the bag, and try it again next frame
+        stack.tries = (stack.tries or 0) + 1
+        if stack.tries >= MAX_ATTACH_TRIES then
+          table.remove(queue, 1)
+          MR.Log("send", "attach all: %s in bag %d slot %d was refused", tostring(queueName), stack.bag, stack.slot)
+        end
+        return
+      end
+      table.remove(queue, 1)
+      usedSlots[slot] = true
+      queueAdded = queueAdded + 1
+    end
+  end
+  FinishAttaching(false)
+end)
+
+-- Attach every stack of itemID in the bags that isn't attached already.
+function AttachAll(itemID)
+  if not itemID or attacher:IsShown() then
+    return
+  end
+  wipe(queue)
+  queueAdded, queueName = 0, C_Item.GetItemInfo(itemID) or ("item " .. itemID)
+  for _, bag in ipairs(BAGS) do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+      local info = C_Container.GetContainerItemInfo(bag, slot)
+      -- a stack that's already attached is locked in the bag
+      if info and info.itemID == itemID and not info.isLocked then
+        queue[#queue + 1] = { bag = bag, slot = slot, itemID = itemID }
+      end
+    end
+  end
+  queueTotal = #queue
+  wipe(usedSlots)
+  MR.Log("send", "attach all %s: %d stacks in the bags, %d free slots", tostring(queueName), queueTotal,
+    (function() local n = 0 for i = 1, SLOTS do if not HasSendMailItem(i) then n = n + 1 end end return n end)())
+  if queueTotal == 0 then
+    SetStatus(("Every stack of %s is attached already."):format(queueName))
+    return
+  end
+  attacher:Show()
+end
+
+-- Alt+right-click in the bags. A modified click on a bag item goes to HandleModifiedItemClick (the game's
+-- bags and bag add-ons alike), not to UseContainerItem, so that's where it's caught. It isn't told the
+-- mouse button, so GetMouseButtonClicked says which one it was.
+if HandleModifiedItemClick then
+  hooksecurefunc("HandleModifiedItemClick", function(_, itemLocation)
+    if not (IsAltKeyDown() and sendPage and sendPage:IsVisible()) then
+      return
+    end
+    if GetMouseButtonClicked and GetMouseButtonClicked() ~= "RightButton" then
+      return
+    end
+    if type(itemLocation) == "table" and itemLocation.IsBagAndSlot and itemLocation:IsBagAndSlot() then
+      local bag, slot = itemLocation:GetBagAndSlot()
+      AttachAll(C_Container.GetContainerItemID(bag, slot))
+    end
+  end)
 end
 
 local function Clear()
@@ -419,11 +563,12 @@ end
 local function Label(parent, text)
   local label = UI.Text(parent, T.font)
   label:SetText(text)
-  label:SetTextColor(unpack(T.muted))
+  UI.Color(label, "muted")
   return label
 end
 
 function SendTab.Build(page)
+  sendPage = page
   local toLabel = Label(page, "To")
   toLabel:SetPoint("TOPLEFT", 2, -2)
   toBox = UI.EditBox(page, 250, 24)
@@ -461,7 +606,7 @@ function SendTab.Build(page)
 
   local bodyLabel = Label(page, "Message")
   bodyLabel:SetPoint("TOPLEFT", subjectBox.holder, "BOTTOMLEFT", 2, -8)
-  local bodyBack = UI.Panel(page, T.inputBack, T.inputEdge)
+  local bodyBack = UI.Panel(page, "inputBack", "inputEdge")
   bodyBack:SetPoint("TOPLEFT", bodyLabel, "BOTTOMLEFT", -2, -3)
   bodyBack:SetPoint("RIGHT", page, "RIGHT", 0, 0)
   bodyBack:SetHeight(90)
@@ -475,11 +620,15 @@ function SendTab.Build(page)
   bodyBox:SetWidth(360)
   bodyBox:SetMaxLetters(500)
   bodyBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  UI.Skin(function() bodyBox:SetTextColor(unpack(T.inputText)) end)
   scroll:SetScrollChild(bodyBox)
   bodyBack:EnableMouse(true)
   bodyBack:SetScript("OnMouseDown", function() bodyBox:SetFocus() end)
 
-  local attachLabel = Label(page, "Attachments  |cff666666(right-click items in your bags)|r")
+  local attachLabel = Label(page, "Attachments")
+  local attachHint = UI.Color(UI.Text(page, T.font), "faint")
+  attachHint:SetPoint("LEFT", attachLabel, "RIGHT", 6, 0)
+  attachHint:SetText("(right-click items in your bags, Alt+right-click for every stack)")
   attachLabel:SetPoint("TOPLEFT", bodyBack, "BOTTOMLEFT", 2, -8)
   BuildSlots(page, attachLabel)
 
@@ -495,20 +644,24 @@ function SendTab.Build(page)
     button:SetScript("OnClick", function() SetCOD(i == 2) end)
     codButtons[i] = button
   end
-  goldBox = MoneyBox(page, 90, "g", "|cffffd700")
+  goldBox = MoneyBox(page, 90, "g", "coinGold")
   goldBox.holder:SetPoint("TOPLEFT", codButtons[1], "BOTTOMLEFT", 0, -5)
-  silverBox = MoneyBox(page, 46, "s", "|cffc7c7cf")
+  silverBox = MoneyBox(page, 46, "s", "coinSilver")
   silverBox.holder:SetPoint("LEFT", goldBox.holder, "RIGHT", 4, 0)
-  copperBox = MoneyBox(page, 46, "c", "|cffeda55f")
+  copperBox = MoneyBox(page, 46, "c", "coinCopper")
   copperBox.holder:SetPoint("LEFT", silverBox.holder, "RIGHT", 4, 0)
 
   postage = UI.Text(page, T.font, "RIGHT")
   postage:SetPoint("LEFT", copperBox.holder, "RIGHT", 12, 0)
-  postage:SetTextColor(unpack(T.muted))
+  UI.Color(postage, "muted")
 
   codHint = UI.Text(page, T.font)
   codHint:SetPoint("TOPLEFT", goldBox.holder, "BOTTOMLEFT", 2, -5)
   SetCOD(false)
+  MR.On("THEME_CHANGED", function()
+    SetCOD(cod)
+    statusText:SetTextColor(unpack(statusText.bad and T.bad or T.good))
+  end)
 
   sendButton = UI.Button(page, "Send", 110, 26, "primary")
   sendButton:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)

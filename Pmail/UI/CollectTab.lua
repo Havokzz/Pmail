@@ -17,7 +17,7 @@ local KIND_LABELS = {
 }
 
 local function Muted(text)
-  return ("|cff999999%s|r"):format(text)
+  return UI.Hex("muted") .. text .. "|r"
 end
 
 local function HasProfiteer()
@@ -29,19 +29,19 @@ local function TimeLeft(days)
     return ("%dd"):format(math.floor(days))
   end
   local hours = math.floor(days * 24)
-  return hours >= 1 and ("|cffff6060%dh|r"):format(hours) or ("|cffff6060%dm|r"):format(math.floor(days * 1440))
+  return UI.Hex("bad") .. (hours >= 1 and ("%dh"):format(hours) or ("%dm"):format(math.floor(days * 1440))) .. "|r"
 end
 
 -- Summary ---------------------------------------------------------------------------------------------
 
-local function StatCell(parent, column, row, label, color)
+local function StatCell(parent, column, row, label, colorKey)
   local name = UI.Text(parent, T.font)
   name:SetPoint("TOPLEFT", 10 + (column - 1) * 196, -7 - (row - 1) * 27)
   name:SetText(label)
-  name:SetTextColor(unpack(T.muted))
+  UI.Color(name, "muted")
   local value = UI.Text(parent, T.fontLarge)
   value:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -1)
-  value:SetTextColor(unpack(color or T.text))
+  UI.Color(value, colorKey or "text")
   value:SetText("-")
   return { name = name, value = value }
 end
@@ -68,7 +68,7 @@ local function UpdateSummary()
   else
     stats.last.name:SetText("Outbid refunds")
     stats.last.value:SetText(MR.Money(s.refundMoney or 0))
-    stats.last.value:SetTextColor(unpack(T.money))
+    stats.last.value:SetTextColor(unpack("money"))
   end
 end
 
@@ -129,7 +129,6 @@ local function CreateRow(row)
   row.subject:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 6, 1)
   row.subject:SetPoint("RIGHT", -120, 0)
   row.subject:SetWordWrap(false)
-  row.subject:SetTextColor(unpack(T.muted))
   row.value = UI.Text(row, T.font, "RIGHT")
   row.value:SetPoint("TOPRIGHT", -6, -4)
   row.left = UI.Text(row, T.font, "RIGHT")
@@ -155,7 +154,7 @@ local function CreateRow(row)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(" ") -- room for the badge
     GameTooltip:AddLine(mail.subject ~= "" and mail.subject or mail.sender, 1, 1, 1)
-    GameTooltip:AddLine(mail.sender, unpack(T.muted))
+    GameTooltip:AddLine(mail.sender, 0.62, 0.66, 0.74) -- the game's tooltip stays dark in both themes
     if mail.money > 0 then
       GameTooltip:AddLine(MR.Money(mail.money), 1, 1, 1)
     end
@@ -188,6 +187,10 @@ end
 
 local function InitRow(row, mail)
   row.mail = mail
+  row.sender:SetTextColor(unpack(T.text))
+  row.subject:SetTextColor(unpack(T.muted))
+  row.value:SetTextColor(unpack(T.text))
+  row.left:SetTextColor(unpack(T.text))
   local kindColor = T.kinds[mail.kind] or T.kinds.other
   row.kindBar:SetColorTexture(kindColor[1], kindColor[2], kindColor[3], 0.9)
   local first = mail.items[1]
@@ -197,14 +200,14 @@ local function InitRow(row, mail)
 
   local sender = mail.sender
   if mail.flip then
-    sender = sender .. " |cff4dff4d(flip)|r"
+    sender = sender .. " " .. UI.Hex("good") .. "(flip)|r"
   end
   row.sender:SetText(sender)
   row.subject:SetText(mail.subject)
 
   local value = ""
   if mail.cod > 0 then
-    value = "|cffff6060COD|r " .. MR.Money(mail.cod)
+    value = UI.Hex("bad") .. "COD|r " .. MR.Money(mail.cod)
   elseif mail.money > 0 then
     value = MR.Money(mail.money)
   elseif mail.spent then
@@ -239,12 +242,12 @@ function CollectTab.Build(page)
   summary:SetPoint("TOPLEFT")
   summary:SetPoint("TOPRIGHT")
   summary:SetHeight(88)
-  stats.mail = StatCell(summary, 1, 1, "Mail", T.count)
-  stats.gold = StatCell(summary, 2, 1, "Gold in mail", T.money)
-  stats.won = StatCell(summary, 1, 2, "Won from the auction house", T.count)
-  stats.spent = StatCell(summary, 2, 2, "Total spent", T.spent)
-  stats.sales = StatCell(summary, 1, 3, "Gold from sales", T.sales)
-  stats.last = StatCell(summary, 2, 3, "Outbid refunds", T.money)
+  stats.mail = StatCell(summary, 1, 1, "Mail", "count")
+  stats.gold = StatCell(summary, 2, 1, "Gold in mail", "money")
+  stats.won = StatCell(summary, 1, 2, "Won from the auction house", "count")
+  stats.spent = StatCell(summary, 2, 2, "Total spent", "spent")
+  stats.sales = StatCell(summary, 1, 3, "Gold from sales", "sales")
+  stats.last = StatCell(summary, 2, 3, "Outbid refunds", "money")
 
   openAll = UI.Button(page, "Open All", 110, 26, "primary")
   openAll:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -8)
@@ -268,7 +271,7 @@ function CollectTab.Build(page)
   status = UI.Text(page, T.font)
   status:SetPoint("TOPLEFT", openAll, "BOTTOMLEFT", 0, -8)
   status:SetPoint("RIGHT", page, "RIGHT", 0, 0)
-  status:SetTextColor(unpack(T.accent))
+  UI.Color(status, "status")
 
   local listBack = UI.Panel(page)
   listBack:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -6)
@@ -281,7 +284,7 @@ function CollectTab.Build(page)
 
   local empty = UI.Text(listBack, T.font, "CENTER")
   empty:SetPoint("CENTER")
-  empty:SetTextColor(unpack(T.muted))
+  UI.Color(empty, "muted")
   empty:SetText("No mail.")
 
   MR.On("INBOX_CHANGED", function()
@@ -290,6 +293,10 @@ function CollectTab.Build(page)
     empty:SetShown(#MR.Inbox.mails == 0)
   end)
   MR.On("COLLECT_STATUS", function(text) status:SetText(text) end)
+  MR.On("THEME_CHANGED", function()
+    UpdateSummary()
+    UpdateList()
+  end)
   MR.On("COLLECT_STARTED", UpdateButtons)
   MR.On("COLLECT_STOPPED", UpdateButtons)
   MR.On("MAIL_OPENED", UpdateButtons)
