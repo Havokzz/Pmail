@@ -6,7 +6,7 @@ A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game
 
 ## Collect
 
-![The Collect tab: totals for the mail, gold, auction wins and sales, and every mail with a coloured stripe for its kind](https://raw.githubusercontent.com/Havokzz/Pmail/main/media/screenshots/collect-tab.png)
+![The Collect tab in the dark and light themes, side by side](https://raw.githubusercontent.com/Havokzz/Pmail/main/media/screenshots/collect-dark-light.png)
 
 - **Open All that doesn't give up early.** Other mailboxes stop the moment your bags have no empty slot. Pmail checks each attachment: if your stacks of that item still have room, it keeps taking it. Snipe 40 stacks of cloth and it tops up your cloth stacks until they're full, takes every bit of gold, and only leaves behind what really doesn't fit.
 - **Stop** halts it any time.
