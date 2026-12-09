@@ -27,6 +27,8 @@ A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game
 
 ## History
 
+![The History tab: every mail Pmail emptied, with what you paid or earned, and a search box](https://raw.githubusercontent.com/Havokzz/Pmail/main/media/screenshots/history-tab.png)
+
 - Every mail Pmail empties is kept in the **History** tab, auction mail included after it's deleted: the gold, the items and what you paid, with the date.
 - Search by item, subject or sender, with totals for sales and spending of what's shown.
 - Keeps the last 30 days, up to 1,000 mails per character, so it stays small however much you snipe.
