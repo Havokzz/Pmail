@@ -10,7 +10,7 @@ local UI, T = MR.UI, MR.Theme
 local ROW_HEIGHT = 34
 local COIN_ICON = 133784 -- Interface\Icons\INV_Misc_Coin_01
 
-local list, search, totals, empty
+local list, search, totalCount, totalMoney, empty
 
 local function Matches(entry, text)
   if text == "" then
@@ -103,9 +103,9 @@ local function InitRow(row, entry)
 
   local value = ""
   if (entry.money or 0) > 0 then
-    value = MR.Money(entry.money)
+    value = UI.MoneyIn(entry.money)
   elseif entry.spent then
-    value = UI.Hex("muted") .. "paid|r " .. MR.Money(entry.spent)
+    value = UI.MoneyOut(entry.spent)
   end
   row.value:SetText(value)
   row.value:SetTextColor(unpack(T.text))
@@ -132,8 +132,9 @@ local function Refresh()
     end
   end
   list:SetItems(shown)
-  totals:SetText(("%d mail%s   %ssales|r %s   %sspent|r %s"):format(#shown, #shown == 1 and "" or "s",
-    UI.Hex("muted"), MR.Money(sales), UI.Hex("muted"), MR.Money(spent)))
+  totalCount:SetText(("%d mail%s"):format(#shown, #shown == 1 and "" or "s"))
+  totalMoney:SetText(("%ssales|r %s   %sspent|r %s"):format(UI.Hex("muted"), MR.Money(sales), UI.Hex("muted"),
+    MR.Money(spent)))
   if #shown == 0 then
     empty:SetText(text ~= "" and "Nothing matches." or "Mail you empty with Pmail shows up here.")
     empty:Show()
@@ -143,24 +144,31 @@ local function Refresh()
 end
 
 function HistoryTab.Build(page)
-  search = UI.EditBox(page, 220, 22)
+  search = UI.EditBox(page, 180, 22) -- leaves room on the right for the totals
   search.holder:SetPoint("TOPLEFT", 0, 0)
   search:SetMaxLetters(40)
   local placeholder = UI.Color(UI.Text(search, T.font), "faint")
   placeholder:SetPoint("LEFT", 0, 0)
-  placeholder:SetText("Search items, subjects, senders")
+  placeholder:SetText("Search items or senders")
   search:SetScript("OnTextChanged", function(self)
     placeholder:SetShown((self:GetText() or "") == "")
     Refresh()
   end)
   search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
-  totals = UI.Color(UI.Text(page, T.font, "RIGHT"), "text")
-  totals:SetPoint("LEFT", search.holder, "RIGHT", 8, 0)
-  totals:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+  -- Totals to the right of the search box, on two lines of their own: the mail count, then sales and
+  -- spent. As one line they wrapped wherever they ran out of room, into the list (2026-12-09).
+  totalCount = UI.Color(UI.Text(page, T.font, "RIGHT"), "text")
+  totalCount:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -1)
+  totalCount:SetPoint("LEFT", search.holder, "RIGHT", 8, 0)
+  totalCount:SetWordWrap(false)
+  totalMoney = UI.Color(UI.Text(page, T.font, "RIGHT"), "text")
+  totalMoney:SetPoint("TOPRIGHT", totalCount, "BOTTOMRIGHT", 0, -2)
+  totalMoney:SetPoint("LEFT", search.holder, "RIGHT", 8, 0)
+  totalMoney:SetWordWrap(false)
 
   local listBack = UI.Panel(page)
-  listBack:SetPoint("TOPLEFT", search.holder, "BOTTOMLEFT", 0, -8)
+  listBack:SetPoint("TOPLEFT", search.holder, "BOTTOMLEFT", 0, -10)
   listBack:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
   list = UI.List(listBack, ROW_HEIGHT, CreateRow, InitRow, function(box)
     box:SetPoint("TOPLEFT", listBack, "TOPLEFT", 2, -2)

@@ -182,6 +182,15 @@ function UI.Hex(key)
   return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
 end
 
+-- Money in or out of a mail: gold received in green, what you paid as a red "-" amount.
+function UI.MoneyIn(copper)
+  return UI.Hex("good") .. MR.Money(copper) .. "|r"
+end
+
+function UI.MoneyOut(copper)
+  return UI.Hex("bad") .. "-" .. MR.Money(copper) .. "|r"
+end
+
 -- Text that's always the theme's `key` colour.
 function UI.Color(fontString, key)
   UI.Skin(function() fontString:SetTextColor(unpack(T[key])) end)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- Mail lists show what you paid as a red minus amount, and gold received in green.
+- Fixed: the History tab's totals no longer wrap into the list.
+
 ## 1.0.3
 
 - Fixed: emptied auction house mail no longer stays in the list until you close the mailbox. Open All deletes it, like the game's mailbox does.

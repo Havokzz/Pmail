@@ -211,9 +211,9 @@ local function InitRow(row, mail)
   if mail.cod > 0 then
     value = UI.Hex("bad") .. "COD|r " .. MR.Money(mail.cod)
   elseif mail.money > 0 then
-    value = MR.Money(mail.money)
+    value = UI.MoneyIn(mail.money)
   elseif mail.spent then
-    value = Muted("paid ") .. MR.Money(mail.spent)
+    value = UI.MoneyOut(mail.spent)
   elseif #mail.items > 1 then
     value = ("%d items"):format(#mail.items)
   elseif KIND_LABELS[mail.kind] then
