@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- Fixed: emptied auction house mail no longer stays in the list until you close the mailbox. Open All deletes it, like the game's mailbox does.
+- History tab: every mail Pmail emptied, with its gold, items and what you paid, searchable by item, subject or sender. Keeps the last 30 days, up to 1,000 mails per character.
+
 ## 1.0.2
 
 - Light theme: switch between dark and light with the button in the title bar, or /pmail theme.

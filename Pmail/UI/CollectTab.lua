@@ -109,6 +109,8 @@ local function ShowBadge(kind)
   badge:Show()
 end
 
+CollectTab.ShowBadge = ShowBadge -- the History tab's tooltips use it too
+
 -- Mail list -------------------------------------------------------------------------------------------
 
 local function CreateRow(row)

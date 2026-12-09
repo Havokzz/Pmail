@@ -137,7 +137,7 @@ local function Create()
   end)
   theme:HookScript("OnLeave", GameTooltip_Hide)
 
-  for i, name in ipairs({ "Collect", "Send" }) do
+  for i, name in ipairs({ "Collect", "Send", "History" }) do
     local tab = UI.Button(frame, name, 100, 24, "tab")
     tab:SetPoint("TOPLEFT", 12 + (i - 1) * 104, -36)
     tab:SetScript("OnClick", function() SelectTab(i) end)
@@ -151,6 +151,7 @@ local function Create()
 
   MR.CollectTab.Build(pages[1])
   MR.SendTab.Build(pages[2])
+  MR.HistoryTab.Build(pages[3])
   -- Escape needs nothing here: the invisible MailFrame is still the open panel, so Escape closes it and
   -- MAIL_CLOSED hides this window.
 end

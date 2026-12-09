@@ -54,9 +54,13 @@ local Confirmed        -- (defined below the ticker)
 local function StillThere(p)
   local n = 0
   for index = 1, GetInboxNumItems() or 0 do
-    local _, _, sender, subject, money = GetInboxHeaderInfo(index)
+    local _, _, sender, subject, money, _, _, itemCount = GetInboxHeaderInfo(index)
     if sender == p.sender and subject == p.subject then
-      if p.money then
+      if p.delete then
+        if (money or 0) == 0 and (itemCount or 0) == 0 then
+          n = n + 1
+        end
+      elseif p.money then
         if money == p.money then
           n = n + 1
         end
@@ -290,6 +294,7 @@ local function TakeNext()
             else
               pending = { money = money, kind = MoneyKind(kind), sender = sender, subject = subject, key = key }
               pending.before = StillThere(pending)
+              pending.record = MR.History.Snapshot(index, kind)
               MR.Log("collect", "take money: mail %d (%s), %d copper, try %d", index, mailKey, money, tries[key])
               TakeInboxMoney(index)
               return true
@@ -317,6 +322,7 @@ local function TakeNext()
                   pending = { itemID = itemID, count = count or 1, kind = ItemKind(kind), sender = sender,
                     subject = subject, slot = slot, key = key }
                   pending.before = StillThere(pending)
+                  pending.record = MR.History.Snapshot(index, kind)
                   MR.Log("collect", "take item: mail %d (%s) slot %d, %s (%s) x%s, try %d, free %d, stack room %d",
                     index, mailKey, slot, tostring(name), tostring(itemID), tostring(count), tries[key], room.free,
                     itemID and room.stacks[itemID] or 0)
@@ -325,6 +331,28 @@ local function TakeNext()
                   return true
                 end
               end
+            end
+          end
+        end
+        -- An auction house mail that's been emptied stays in the list until the mailbox is closed; the
+        -- game's own mailbox deletes it when you close the mail. Do the same, so it doesn't sit there.
+        -- Never a player's letter (canReply), and never a sale still waiting on its gold
+        -- ("seller_temp_invoice": the invoice is all there is until the gold arrives).
+        if (money or 0) == 0 and (itemCount or 0) == 0 and not canReply and (cod or 0) == 0 and not isGM
+          and (not InboxItemCanDelete or InboxItemCanDelete(index))
+          and GetInboxInvoiceInfo(index) ~= "seller_temp_invoice" then
+          local key = mailKey .. "|delete"
+          if not givenUp[key] then
+            tries[key] = (tries[key] or 0) + 1
+            if tries[key] > MAX_TRIES then
+              givenUp[key] = true
+              MR.Log("collect", "gave up deleting empty mail %s (%d tries)", mailKey, MAX_TRIES)
+            else
+              pending = { delete = true, sender = sender, subject = subject, key = key }
+              pending.before = StillThere(pending)
+              MR.Log("collect", "delete empty mail: mail %d (%s), try %d", index, mailKey, tries[key])
+              DeleteInboxItem(index)
+              return true
             end
           end
         end
@@ -434,6 +462,11 @@ function Confirmed()
   -- Identical mails (five "Auction won: Mageweave Cloth" x1) share one key, so a take that worked
   -- clears its count: only requests the game didn't carry out count toward giving up.
   tries[p.key] = nil
+  MR.History.Record(p.record) -- the mail as it was before this first take (once per mail)
+  if p.delete then
+    MR.Log("collect", "deleted empty mail: %s", tostring(p.subject))
+    return -- nothing to count
+  end
   MR.Log("collect", "taken: %s", p.money and (p.money .. " copper") or (tostring(p.itemID) .. " x" .. p.count))
   local s = Collector.session
   if p.money then
