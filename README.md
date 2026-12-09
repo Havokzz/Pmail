@@ -18,7 +18,7 @@ A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game
 
 ## Send
 
-![The Send tab with the Guild list open: click a name to send to them](https://raw.githubusercontent.com/Havokzz/Pmail/main/media/screenshots/send-guild.png)
+![The Send tab with your alts listed: click a name to send to them](https://raw.githubusercontent.com/Havokzz/Pmail/main/media/screenshots/send-tab.png)
 
 - **Names complete as you type:** your alts, your recent recipients, your guild and your friends, with arrow keys and Tab to pick.
 - **Alts** and **Guild** buttons under the name box list everyone to click on. **Last** fills in who you mailed last.
