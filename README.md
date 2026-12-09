@@ -2,7 +2,7 @@
 
 [![Discord: get help](https://img.shields.io/badge/DISCORD-GET%20HELP-add8e6?style=for-the-badge&logo=discord&logoColor=5865F2&labelColor=555555)](https://discord.gg/UFtGJscdtb)
 
-A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game's mailbox with two tabs, **Collect** and **Send**, and it's built around the auction house. The window is fully movable: drag it anywhere and it opens there every time.
+A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game's mailbox with three tabs, **Collect**, **Send** and **History**, and it's built around the auction house. The window is fully movable: drag it anywhere and it opens there every time.
 
 ## Collect
 
