@@ -42,6 +42,7 @@ Pmail is a companion to [Auctionator: Profiteer](https://www.curseforge.com/proj
 ## Also
 
 - Drag the title bar to move the window. Right-click it to put it back over the mailbox.
+- A **light theme** as well as the dark one: switch with the button in the title bar, or `/pmail theme`.
 - The **Blizzard** button switches to the game's own mailbox for that visit, for reading letters and returning mail.
 
 ## Commands
