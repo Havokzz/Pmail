@@ -188,9 +188,6 @@ function Collector.Stop(reason)
   else
     SetStatus("")
   end
-  if MR.Setting("sound") and (reason == "done" or reason == "full") and SOUNDKIT then
-    PlaySound(SOUNDKIT.AUCTION_WINDOW_CLOSE or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-  end
   MR.Fire("COLLECT_STOPPED", reason)
 end
 

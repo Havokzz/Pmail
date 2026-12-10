@@ -16,7 +16,6 @@ _G.Pmail = MR -- global table, so other add-ons can reach MR.API
 
 local DEFAULTS = {
   ahOnly = false,      -- Open All only takes auction house mail
-  sound = true,        -- a sound when Open All finishes
   theme = "dark",      -- "dark" or "light"
 }
 

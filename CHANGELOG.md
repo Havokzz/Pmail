@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- Open All no longer plays a sound when it finishes.
+
 ## 1.0.4
 
 - Mail lists show what you paid as a red minus amount, and gold received in green.
