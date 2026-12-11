@@ -1,4 +1,5 @@
 local _, MR = ...
+local L = MR.L
 
 -- The History tab: every mail Pmail emptied (History.lua), newest first, with a search box that matches
 -- item names, subjects and senders, and totals for what's shown.
@@ -73,12 +74,12 @@ local function CreateRow(row)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(" ") -- room for the badge
     GameTooltip:AddLine(entry.subject ~= "" and entry.subject or entry.sender or "?", 1, 1, 1)
-    GameTooltip:AddLine(("%s, %s"):format(tostring(entry.sender), date("%d %b %Y %H:%M", entry.t)), 0.62, 0.66, 0.74)
+    GameTooltip:AddLine(("%s, %s"):format(tostring(entry.sender), date(L["%d %b %Y %H:%M"], entry.t)), 0.62, 0.66, 0.74)
     if (entry.money or 0) > 0 then
       GameTooltip:AddLine(MR.Money(entry.money), 1, 1, 1)
     end
     if entry.spent then
-      GameTooltip:AddDoubleLine("Paid", MR.Money(entry.spent), 1, 0.82, 0, 1, 1, 1)
+      GameTooltip:AddDoubleLine(L["Paid"], MR.Money(entry.spent), 1, 0.82, 0, 1, 1, 1)
     end
     for _, item in ipairs(entry.items or {}) do
       GameTooltip:AddLine(("%s x%d"):format(item.name or ("item " .. tostring(item.itemID)), item.count or 1), 1, 1, 1)
@@ -98,7 +99,7 @@ local function InitRow(row, entry)
   row.count:SetText(first and (first.count or 1) > 1 and first.count or "")
   row.subject:SetText(entry.subject ~= "" and entry.subject or tostring(entry.sender))
   row.subject:SetTextColor(unpack(T.text))
-  row.when:SetText(("%s  %s"):format(date("%d %b %H:%M", entry.t), tostring(entry.sender)))
+  row.when:SetText(("%s  %s"):format(date(L["%d %b %H:%M"], entry.t), tostring(entry.sender)))
   row.when:SetTextColor(unpack(T.muted))
 
   local value = ""
@@ -110,7 +111,7 @@ local function InitRow(row, entry)
   row.value:SetText(value)
   row.value:SetTextColor(unpack(T.text))
   local items = entry.items and #entry.items or 0
-  row.extra:SetText(items > 1 and ("%d items"):format(items) or "")
+  row.extra:SetText(items > 1 and L["%d items"]:format(items) or "")
   row.extra:SetTextColor(unpack(T.muted))
 end
 
@@ -132,11 +133,11 @@ local function Refresh()
     end
   end
   list:SetItems(shown)
-  totalCount:SetText(("%d mail%s"):format(#shown, #shown == 1 and "" or "s"))
-  totalMoney:SetText(("%ssales|r %s   %sspent|r %s"):format(UI.Hex("muted"), MR.Money(sales), UI.Hex("muted"),
+  totalCount:SetText(L["%d mail%s"]:format(#shown, #shown == 1 and "" or "s"))
+  totalMoney:SetText(L["%ssales|r %s   %sspent|r %s"]:format(UI.Hex("muted"), MR.Money(sales), UI.Hex("muted"),
     MR.Money(spent)))
   if #shown == 0 then
-    empty:SetText(text ~= "" and "Nothing matches." or "Mail you empty with Pmail shows up here.")
+    empty:SetText(text ~= "" and L["Nothing matches."] or L["Mail you empty with Pmail shows up here."])
     empty:Show()
   else
     empty:Hide()
@@ -149,7 +150,7 @@ function HistoryTab.Build(page)
   search:SetMaxLetters(40)
   local placeholder = UI.Color(UI.Text(search, T.font), "faint")
   placeholder:SetPoint("LEFT", 0, 0)
-  placeholder:SetText("Search items or senders")
+  placeholder:SetText(L["Search items or senders"])
   search:SetScript("OnTextChanged", function(self)
     placeholder:SetShown((self:GetText() or "") == "")
     Refresh()

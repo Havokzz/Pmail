@@ -203,23 +203,23 @@ SlashCmdList.PMAIL = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "ahonly" then
     MR.SetSetting("ahOnly", not MR.Setting("ahOnly"))
-    MR.Print("Open All takes auction house mail only: %s", MR.Setting("ahOnly") and "on" or "off")
+    MR.Print(MR.L["Open All takes auction house mail only: %s"], MR.Setting("ahOnly") and MR.L["on"] or MR.L["off"])
   elseif msg == "blizzard" then
     if MR.Window then MR.Window.ShowBlizzard() end
   elseif msg == "log on" then
     PmailDB.logging = true
-    MR.Print("Logging on. The log is saved when you /reload or log out.")
+    MR.Print(MR.L["Logging on. The log is saved when you /reload or log out."])
     LogSessionStart()
   elseif msg == "log off" then
     MR.Log("session", "logging turned off")
     PmailDB.logging = false
-    MR.Print("Logging off (%d lines kept).", #PmailDB.log)
+    MR.Print(MR.L["Logging off (%d lines kept)."], #PmailDB.log)
   elseif msg == "log clear" then
     wipe(PmailDB.log)
-    MR.Print("Log cleared.")
+    MR.Print(MR.L["Log cleared."])
   elseif msg == "log" then
-    MR.Print("Logging is %s, %d lines. /pmail log on, /pmail log off, /pmail log clear",
-      MR.Logging() and "on" or "off", #PmailDB.log)
+    MR.Print(MR.L["Logging is %s, %d lines. /pmail log on, /pmail log off, /pmail log clear"],
+      MR.Logging() and MR.L["on"] or MR.L["off"], #PmailDB.log)
   elseif msg == "debug" then
     local list = MR.CollectTab and MR.CollectTab.list
     local numItems, totalItems = GetInboxNumItems()
@@ -270,22 +270,22 @@ SlashCmdList.PMAIL = function(msg)
     local name = msg:match("theme (%a+)") or (MR.Setting("theme") == "light" and "dark" or "light")
     MR.SetSetting("theme", name)
     MR.UI.SetTheme(name)
-    MR.Print("%s theme.", name == "light" and "Light" or "Dark")
+    MR.Print(name == "light" and MR.L["Light theme."] or MR.L["Dark theme."])
   elseif msg == "reset" then
     PmailDB.point = nil
     if MR.Window then MR.Window.Place() end
-    MR.Print("The window goes back over the mailbox.")
+    MR.Print(MR.L["The window goes back over the mailbox."])
   elseif msg == "forget" then
     PmailDB.recent[MR.Realm()] = {}
-    MR.Print("Recent recipients cleared.")
+    MR.Print(MR.L["Recent recipients cleared."])
   else
-    MR.Print("/pmail ahonly - Open All takes auction house mail only (now %s)",
-      MR.Setting("ahOnly") and "on" or "off")
-    MR.Print("/pmail blizzard - switch to the game's own mailbox until the next visit")
-    MR.Print("/pmail reset - put the window back over the mailbox")
-    MR.Print("/pmail theme - switch between the dark and light look")
-    MR.Print("/pmail forget - clear the recent recipients list")
-    MR.Print("/pmail log on|off|clear - troubleshooting log (now %s, %d lines)", MR.Logging() and "on" or "off",
+    MR.Print(MR.L["/pmail ahonly - Open All takes auction house mail only (now %s)"],
+      MR.Setting("ahOnly") and MR.L["on"] or MR.L["off"])
+    MR.Print(MR.L["/pmail blizzard - switch to the game's own mailbox until the next visit"])
+    MR.Print(MR.L["/pmail reset - put the window back over the mailbox"])
+    MR.Print(MR.L["/pmail theme - switch between the dark and light look"])
+    MR.Print(MR.L["/pmail forget - clear the recent recipients list"])
+    MR.Print(MR.L["/pmail log on|off|clear - troubleshooting log (now %s, %d lines)"], MR.Logging() and MR.L["on"] or MR.L["off"],
       #PmailDB.log)
   end
 end

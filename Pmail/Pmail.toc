@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: Pmail
 ## Notes: A simple mailbox: Open All keeps going while items still stack in your bags, shows the gold waiting and what your auction wins cost, and completes alt and guild names when sending. Works alongside Auctionator: Profiteer.
+## Notes-zhCN: 简洁的邮箱：只要背包里的同类物品还能堆叠，“全部打开”就会继续收取；显示邮件里的金币和拍卖行购买花费，发信时自动补全小号和公会成员的名字。可与 Auctionator: Profiteer 配合使用。
 ## Version: @project-version@
 ## Author: Havokzz
 ## X-License: All Rights Reserved
@@ -11,6 +12,8 @@
 ## Category: Inventory
 
 Core.lua
+Locales.lua
+Locales\zhCN.lua
 Contacts.lua
 Inbox.lua
 History.lua

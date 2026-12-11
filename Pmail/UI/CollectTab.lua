@@ -1,4 +1,5 @@
 local _, MR = ...
+local L = MR.L
 
 -- The Collect tab: the totals waiting in the mail, Open All / Stop, and the list of mail.
 -- Clicking a mail takes everything in it that fits.
@@ -13,7 +14,7 @@ local stats = {}
 local openAll, stop, status, list
 
 local KIND_LABELS = {
-  sale = "Sold", won = "Won", outbid = "Outbid", expired = "Expired", cancelled = "Cancelled",
+  sale = L["Sold"], won = L["Won"], outbid = L["Outbid"], expired = L["Expired"], cancelled = L["Cancelled"],
 }
 
 local function Muted(text)
@@ -26,10 +27,10 @@ end
 
 local function TimeLeft(days)
   if days >= 1 then
-    return ("%dd"):format(math.floor(days))
+    return L["%dd"]:format(math.floor(days))
   end
   local hours = math.floor(days * 24)
-  return UI.Hex("bad") .. (hours >= 1 and ("%dh"):format(hours) or ("%dm"):format(math.floor(days * 1440))) .. "|r"
+  return UI.Hex("bad") .. (hours >= 1 and L["%dh"]:format(hours) or L["%dm"]:format(math.floor(days * 1440))) .. "|r"
 end
 
 -- Summary ---------------------------------------------------------------------------------------------
@@ -50,23 +51,23 @@ local function UpdateSummary()
   local s = MR.Inbox.summary or {}
   local mails = tostring(s.mails or 0)
   if (s.onServer or 0) > 0 then
-    mails = mails .. " " .. Muted(("(+%d waiting)"):format(s.onServer))
+    mails = mails .. " " .. Muted(L["(+%d waiting)"]:format(s.onServer))
   end
   stats.mail.value:SetText(mails)
   stats.gold.value:SetText(MR.Money(s.money or 0))
-  stats.won.value:SetText(("%d item%s"):format(s.wonCount or 0, s.wonCount == 1 and "" or "s"))
+  stats.won.value:SetText(L["%d item%s"]:format(s.wonCount or 0, s.wonCount == 1 and "" or "s"))
   local spent = MR.Money(s.wonSpent or 0)
   if (s.wonUnpriced or 0) > 0 then
-    spent = spent .. " " .. Muted(("(+%d unknown)"):format(s.wonUnpriced))
+    spent = spent .. " " .. Muted(L["(+%d unknown)"]:format(s.wonUnpriced))
   end
   stats.spent.value:SetText(spent)
   stats.sales.value:SetText(MR.Money(s.salesMoney or 0))
   if HasProfiteer() then
-    stats.last.name:SetText("Profiteer flips to vendor")
-    stats.last.value:SetText(("%d item%s"):format(s.flips or 0, s.flips == 1 and "" or "s"))
+    stats.last.name:SetText(L["Profiteer flips to vendor"])
+    stats.last.value:SetText(L["%d item%s"]:format(s.flips or 0, s.flips == 1 and "" or "s"))
     stats.last.value:SetTextColor(unpack(T.good))
   else
-    stats.last.name:SetText("Outbid refunds")
+    stats.last.name:SetText(L["Outbid refunds"])
     stats.last.value:SetText(MR.Money(s.refundMoney or 0))
     stats.last.value:SetTextColor(unpack("money"))
   end
@@ -76,8 +77,8 @@ end
 -- A coloured box at the top of a mail's tooltip naming its kind, in the same colour as the row's stripe.
 
 local BADGE_TEXT = {
-  sale = "SOLD", won = "WON", outbid = "OUTBID", expired = "EXPIRED", cancelled = "CANCELLED",
-  player = "FROM A PLAYER", other = "SYSTEM",
+  sale = L["SOLD"], won = L["WON"], outbid = L["OUTBID"], expired = L["EXPIRED"], cancelled = L["CANCELLED"],
+  player = L["FROM A PLAYER"], other = L["SYSTEM"],
 }
 
 local badge
@@ -143,7 +144,7 @@ local function CreateRow(row)
       return
     end
     if mail.isGM or mail.cod > 0 then
-      MR.Print("C.O.D. and GM mail has to be opened in the game's mailbox (the Blizzard button).")
+      MR.Print(L["C.O.D. and GM mail has to be opened in the game's mailbox (the Blizzard button)."])
       return
     end
     MR.Collector.TakeMail(mail.index)
@@ -161,7 +162,7 @@ local function CreateRow(row)
       GameTooltip:AddLine(MR.Money(mail.money), 1, 1, 1)
     end
     if mail.spent then
-      GameTooltip:AddDoubleLine("Paid", MR.Money(mail.spent), 1, 0.82, 0, 1, 1, 1)
+      GameTooltip:AddDoubleLine(L["Paid"], MR.Money(mail.spent), 1, 0.82, 0, 1, 1, 1)
     end
     for _, item in ipairs(mail.items) do
       local color = item.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[item.quality]
@@ -172,14 +173,14 @@ local function CreateRow(row)
       GameTooltip:AddLine(("%s x%d"):format(item.name or "?", item.count), r, g, b)
     end
     if mail.flip then
-      GameTooltip:AddLine("Bought by Profiteer to sell to a vendor", 0.3, 1, 0.3)
+      GameTooltip:AddLine(L["Bought by Profiteer to sell to a vendor"], 0.3, 1, 0.3)
     end
     GameTooltip:AddLine(" ")
     if mail.isGM or mail.cod > 0 then
-      GameTooltip:AddLine(("C.O.D. %s: open it in the game's mailbox."):format(MR.Money(mail.cod)), 1, 0.35, 0.35,
+      GameTooltip:AddLine(L["C.O.D. %s: open it in the game's mailbox."]:format(MR.Money(mail.cod)), 1, 0.35, 0.35,
         true)
     else
-      GameTooltip:AddLine("Click to take everything in this mail.", 0.6, 0.6, 0.6)
+      GameTooltip:AddLine(L["Click to take everything in this mail."], 0.6, 0.6, 0.6)
     end
     GameTooltip:Show()
     ShowBadge(mail.kind)
@@ -202,20 +203,20 @@ local function InitRow(row, mail)
 
   local sender = mail.sender
   if mail.flip then
-    sender = sender .. " " .. UI.Hex("good") .. "(flip)|r"
+    sender = sender .. " " .. UI.Hex("good") .. L["(flip)"] .. "|r"
   end
   row.sender:SetText(sender)
   row.subject:SetText(mail.subject)
 
   local value = ""
   if mail.cod > 0 then
-    value = UI.Hex("bad") .. "COD|r " .. MR.Money(mail.cod)
+    value = UI.Hex("bad") .. L["COD"] .. "|r " .. MR.Money(mail.cod)
   elseif mail.money > 0 then
     value = UI.MoneyIn(mail.money)
   elseif mail.spent then
     value = UI.MoneyOut(mail.spent)
   elseif #mail.items > 1 then
-    value = ("%d items"):format(#mail.items)
+    value = L["%d items"]:format(#mail.items)
   elseif KIND_LABELS[mail.kind] then
     value = Muted(KIND_LABELS[mail.kind])
   end
@@ -244,23 +245,23 @@ function CollectTab.Build(page)
   summary:SetPoint("TOPLEFT")
   summary:SetPoint("TOPRIGHT")
   summary:SetHeight(88)
-  stats.mail = StatCell(summary, 1, 1, "Mail", "count")
-  stats.gold = StatCell(summary, 2, 1, "Gold in mail", "money")
-  stats.won = StatCell(summary, 1, 2, "Won from the auction house", "count")
-  stats.spent = StatCell(summary, 2, 2, "Total spent", "spent")
-  stats.sales = StatCell(summary, 1, 3, "Gold from sales", "sales")
-  stats.last = StatCell(summary, 2, 3, "Outbid refunds", "money")
+  stats.mail = StatCell(summary, 1, 1, L["Mail"], "count")
+  stats.gold = StatCell(summary, 2, 1, L["Gold in mail"], "money")
+  stats.won = StatCell(summary, 1, 2, L["Won from the auction house"], "count")
+  stats.spent = StatCell(summary, 2, 2, L["Total spent"], "spent")
+  stats.sales = StatCell(summary, 1, 3, L["Gold from sales"], "sales")
+  stats.last = StatCell(summary, 2, 3, L["Outbid refunds"], "money")
 
-  openAll = UI.Button(page, "Open All", 110, 26, "primary")
+  openAll = UI.Button(page, L["Open All"], 110, 26, "primary")
   openAll:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -8)
   openAll:SetScript("OnClick", function() MR.Collector.Start() end)
 
-  stop = UI.Button(page, "Stop", 70, 26, "danger")
+  stop = UI.Button(page, L["Stop"], 70, 26, "danger")
   stop:SetPoint("LEFT", openAll, "RIGHT", 6, 0)
   stop:SetScript("OnClick", function() MR.Collector.Stop("stopped") end)
 
-  local ahOnly = UI.CheckBox(page, "Auction house mail only",
-    "Open All skips mail from players and only takes auction house mail.")
+  local ahOnly = UI.CheckBox(page, L["Auction house mail only"],
+    L["Open All skips mail from players and only takes auction house mail."])
   ahOnly:SetPoint("LEFT", stop, "RIGHT", 10, 0)
   ahOnly:SetChecked(MR.Setting("ahOnly"))
   ahOnly:SetScript("OnClick", function(self) MR.SetSetting("ahOnly", self:GetChecked()) end)
@@ -287,7 +288,7 @@ function CollectTab.Build(page)
   local empty = UI.Text(listBack, T.font, "CENTER")
   empty:SetPoint("CENTER")
   UI.Color(empty, "muted")
-  empty:SetText("No mail.")
+  empty:SetText(L["No mail."])
 
   MR.On("INBOX_CHANGED", function()
     UpdateSummary()

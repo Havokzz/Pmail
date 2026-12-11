@@ -1,4 +1,5 @@
 local _, MR = ...
+local L = MR.L
 
 -- Open All: takes gold and items from the mail one at a time until nothing more fits.
 --
@@ -170,21 +171,21 @@ function Collector.Stop(reason)
   MR.Log("collect", "stopped: %s; collected %d copper, %d items; %d skipped, %d given up%s", tostring(reason),
     s.money, s.items, skipped, stuck, lastError and (", last error: " .. lastError) or "")
   if stuck > 0 and (reason == "done" or reason == "full") then
-    SetStatus(("Couldn't take %d item%s: %s. Collected %s, %d item%s."):format(stuck, stuck == 1 and "" or "s",
-      lastError or "the game didn't hand them over", MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
+    SetStatus(L["Couldn't take %d item%s: %s. Collected %s, %d item%s."]:format(stuck, stuck == 1 and "" or "s",
+      lastError or L["the game didn't hand them over"], MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
     MR.Fire("COLLECT_STOPPED", reason)
     return
   end
   if reason == "full" then
-    SetStatus(("Bags full: %d attachment%s left. Collected %s, %d item%s."):format(skipped,
+    SetStatus(L["Bags full: %d attachment%s left. Collected %s, %d item%s."]:format(skipped,
       skipped == 1 and "" or "s", MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
   elseif reason == "done" then
-    SetStatus(("Done. Collected %s, %d item%s."):format(MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
+    SetStatus(L["Done. Collected %s, %d item%s."]:format(MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
   elseif reason == "stalled" then
-    SetStatus(("The mailbox stopped answering, so Open All stopped. Collected %s, %d item%s. Try again."):format(
+    SetStatus(L["The mailbox stopped answering, so Open All stopped. Collected %s, %d item%s. Try again."]:format(
       MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
   elseif reason == "stopped" then
-    SetStatus(("Stopped. Collected %s, %d item%s."):format(MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
+    SetStatus(L["Stopped. Collected %s, %d item%s."]:format(MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
   else
     SetStatus("")
   end
@@ -210,7 +211,7 @@ local function Begin(mailTarget)
     tostring(mailTarget.sender) .. ": " .. tostring(mailTarget.subject) .. ")") or "", tostring(numItems),
     tostring(totalItems), room.free, tostring(MR.Setting("ahOnly")))
   nextStep = 0
-  SetStatus("Collecting...")
+  SetStatus(L["Collecting..."])
   ticker:Show()
   MR.Fire("COLLECT_STARTED")
 end
@@ -386,10 +387,10 @@ local function TakeNext()
     if can then
       CheckInbox()
       nextStep = GetTime() + REFRESH_WAIT
-      SetStatus("Getting more mail...")
+      SetStatus(L["Getting more mail..."])
     else
       nextStep = GetTime() + math.min(math.max(wait or 1, 1), 5)
-      SetStatus(("Waiting %ds for the rest of the mail (%d more)."):format(math.ceil(wait or 0),
+      SetStatus(L["Waiting %ds for the rest of the mail (%d more)."]:format(math.ceil(wait or 0),
         totalItems - numItems))
     end
     return false
@@ -476,7 +477,7 @@ function Confirmed()
     s.items = s.items + 1
     MR.Fire("ITEM_TAKEN", p.itemID, p.count, p.kind)
   end
-  SetStatus(("Collecting... %s, %d item%s so far."):format(MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
+  SetStatus(L["Collecting... %s, %d item%s so far."]:format(MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
 end
 
 -- Events ------------------------------------------------------------------------------------------------

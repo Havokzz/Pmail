@@ -1,4 +1,5 @@
 local _, MR = ...
+local L = MR.L
 
 -- The Pmail window. It opens in place of the game's mailbox: the game's MailFrame stays open (closing
 -- it closes the mailbox) but is made invisible, and our window sits on top of it, covering it so its
@@ -77,7 +78,7 @@ local function Create()
   handle:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText("Pmail", 1, 1, 1)
-    GameTooltip:AddLine("Drag to move. Right-click to put it back over the mailbox.", nil, nil, nil, true)
+    GameTooltip:AddLine(L["Drag to move. Right-click to put it back over the mailbox."], nil, nil, nil, true)
     GameTooltip:Show()
   end)
   handle:SetScript("OnLeave", GameTooltip_Hide)
@@ -112,13 +113,13 @@ local function Create()
     HideUIPanel(MailFrame) -- closes the mailbox, which hides us
   end)
 
-  local blizzard = UI.Button(frame, "Blizzard", 64, 18)
+  local blizzard = UI.Button(frame, L["Blizzard"], 64, 18)
   blizzard:SetPoint("RIGHT", close, "LEFT", -2, 0)
   blizzard:SetScript("OnClick", function() Window.ShowBlizzard() end)
   blizzard:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:SetText("Use the game's mailbox", 1, 1, 1)
-    GameTooltip:AddLine("Until you next open a mailbox. For C.O.D. mail, letters and returning mail.", nil,
+    GameTooltip:SetText(L["Use the game's mailbox"], 1, 1, 1)
+    GameTooltip:AddLine(L["Until you next open a mailbox. For C.O.D. mail, letters and returning mail."], nil,
       nil, nil, true)
     GameTooltip:Show()
   end)
@@ -127,17 +128,17 @@ local function Create()
   -- Light / Dark: names the theme it switches to
   local theme = UI.Button(frame, "", 52, 18)
   theme:SetPoint("RIGHT", blizzard, "LEFT", -4, 0)
-  UI.Skin(function() theme:SetText(T.name == "light" and "Dark" or "Light") end)
+  UI.Skin(function() theme:SetText(T.name == "light" and L["Dark"] or L["Light"]) end)
   theme:SetScript("OnClick", function() Window.ToggleTheme() end)
   theme:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(T.name == "light" and "Dark theme" or "Light theme", 1, 1, 1)
-    GameTooltip:AddLine("Switch Pmail's look. Also /pmail theme.", nil, nil, nil, true)
+    GameTooltip:SetText(T.name == "light" and L["Dark theme"] or L["Light theme"], 1, 1, 1)
+    GameTooltip:AddLine(L["Switch Pmail's look. Also /pmail theme."], nil, nil, nil, true)
     GameTooltip:Show()
   end)
   theme:HookScript("OnLeave", GameTooltip_Hide)
 
-  for i, name in ipairs({ "Collect", "Send", "History" }) do
+  for i, name in ipairs({ L["Collect"], L["Send"], L["History"] }) do
     local tab = UI.Button(frame, name, 100, 24, "tab")
     tab:SetPoint("TOPLEFT", 12 + (i - 1) * 104, -36)
     tab:SetScript("OnClick", function() SelectTab(i) end)

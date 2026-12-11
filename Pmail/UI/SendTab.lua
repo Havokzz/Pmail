@@ -1,4 +1,5 @@
 local _, MR = ...
+local L = MR.L
 
 -- The Send tab: To (names complete as you type from your alts, recent recipients, guild and friends),
 -- Alts and Guild buttons that list everyone to pick from, subject, message, gold, and the attachments.
@@ -66,7 +67,7 @@ local function ShowSuggest()
     local entry = results[i]
     if entry then
       row.name:SetText(MR.ColoredName(entry.name, entry.class))
-      row.source:SetText(SourceColor(entry.source) .. entry.source .. "|r")
+      row.source:SetText(SourceColor(entry.source) .. L[entry.source] .. "|r")
       row.selected:SetShown(i == suggest.selected)
       row:Show()
     else
@@ -144,7 +145,7 @@ local function BuildPicker(parent)
     row.entry = entry
     row.name:SetText(MR.ColoredName(entry.name, entry.class))
     if entry.online ~= nil then
-      row.info:SetText(entry.online and (UI.Hex("good") .. "online|r") or "")
+      row.info:SetText(entry.online and (UI.Hex("good") .. L["online"] .. "|r") or "")
     else
       row.info:SetText(entry.level and (UI.Hex("muted") .. entry.level .. "|r") or "")
     end
@@ -169,14 +170,14 @@ local function OpenPicker(anchor, kind)
   picker.kind = kind
   local entries
   if kind == "alts" then
-    picker.title:SetText("Your characters")
+    picker.title:SetText(L["Your characters"])
     entries = MR.Contacts.Alts()
-    picker.empty:SetText("No other characters yet. Each one is added when it logs in with Pmail on.")
+    picker.empty:SetText(L["No other characters yet. Each one is added when it logs in with Pmail on."])
   else
-    picker.title:SetText("Guild")
+    picker.title:SetText(L["Guild"])
     MR.Contacts.RequestRoster()
     entries = MR.Contacts.Guild()
-    picker.empty:SetText(IsInGuild() and "Loading the guild list..." or "You're not in a guild.")
+    picker.empty:SetText(IsInGuild() and L["Loading the guild list..."] or L["You're not in a guild."])
   end
   picker.list:SetItems(entries)
   picker.empty:SetShown(#entries == 0)
@@ -195,7 +196,7 @@ local function MoneyBox(parent, width, label, colorKey)
   box:SetTextInsets(0, 12, 0, 0)
   local coin = UI.Text(box.holder, T.font)
   coin:SetPoint("RIGHT", -4, 0)
-  coin:SetText(label)
+  coin:SetText(L[label])
   UI.Color(coin, colorKey)
   return box
 end
@@ -218,9 +219,9 @@ local autoSubject -- the subject we filled in; anything else in the box is the p
 local function MoneyText(copper)
   local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
   local parts = {}
-  if g > 0 then parts[#parts + 1] = g .. "g" end
-  if s > 0 then parts[#parts + 1] = s .. "s" end
-  if c > 0 then parts[#parts + 1] = c .. "c" end
+  if g > 0 then parts[#parts + 1] = g .. L["g"] end
+  if s > 0 then parts[#parts + 1] = s .. L["s"] end
+  if c > 0 then parts[#parts + 1] = c .. L["c"] end
   return table.concat(parts, " ")
 end
 
@@ -281,7 +282,7 @@ local function UpdateSlots()
     end
   end
   local price = GetSendMailPrice and GetSendMailPrice() or 30
-  postage:SetText(("Postage: %s"):format(MR.Money(price)))
+  postage:SetText(L["Postage: %s"]:format(MR.Money(price)))
   RefreshSubject()
   return count
 end
@@ -325,13 +326,12 @@ local function BuildSlots(parent, anchor)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       if HasSendMailItem(i) then
         GameTooltip:SetSendMailItem(i)
-        GameTooltip:AddLine("Right-click to take it off.", 0.6, 0.6, 0.6)
-        GameTooltip:AddLine("Alt+right-click to attach every stack of it.", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L["Right-click to take it off."], 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L["Alt+right-click to attach every stack of it."], 0.6, 0.6, 0.6)
         GameTooltip:Show()
       else
-        GameTooltip:SetText("Attachment", 1, 1, 1)
-        GameTooltip:AddLine("Right-click an item in your bags, or drop one here. Alt+right-click an item in your"
-          .. " bags to attach every stack of it.", nil, nil, nil, true)
+        GameTooltip:SetText(L["Attachment"], 1, 1, 1)
+        GameTooltip:AddLine(L["Right-click an item in your bags, or drop one here. Alt+right-click an item in your bags to attach every stack of it."], nil, nil, nil, true)
         GameTooltip:Show()
       end
     end)
@@ -381,10 +381,10 @@ local function FinishAttaching(stoppedFull)
     return
   end
   if stoppedFull and left > 0 then
-    SetStatus(("Attached %d stack%s of %s. %d more didn't fit: send this, then Alt+right-click again."):format(
+    SetStatus(L["Attached %d stack%s of %s. %d more didn't fit: send this, then Alt+right-click again."]:format(
       queueAdded, queueAdded == 1 and "" or "s", queueName or "it", left), true)
   else
-    SetStatus(("Attached %d stack%s of %s."):format(queueAdded, queueAdded == 1 and "" or "s", queueName or "it"))
+    SetStatus(L["Attached %d stack%s of %s."]:format(queueAdded, queueAdded == 1 and "" or "s", queueName or "it"))
   end
   MR.Log("send", "attach all %s: %d of %d stacks, %d left", tostring(queueName), queueAdded, queueTotal, left)
 end
@@ -448,7 +448,7 @@ function AttachAll(itemID)
   MR.Log("send", "attach all %s: %d stacks in the bags, %d free slots", tostring(queueName), queueTotal,
     (function() local n = 0 for i = 1, SLOTS do if not HasSendMailItem(i) then n = n + 1 end end return n end)())
   if queueTotal == 0 then
-    SetStatus(("Every stack of %s is attached already."):format(queueName))
+    SetStatus(L["Every stack of %s is attached already."]:format(queueName))
     return
   end
   attacher:Show()
@@ -488,10 +488,10 @@ local function SetCOD(value)
   codButtons[1]:SetSelected(not cod)
   codButtons[2]:SetSelected(cod)
   if cod then
-    codHint:SetText("They pay this to take the items. It arrives in your mail.")
+    codHint:SetText(L["They pay this to take the items. It arrives in your mail."])
     codHint:SetTextColor(unpack(T.spent))
   else
-    codHint:SetText("Gold sent with the mail.")
+    codHint:SetText(L["Gold sent with the mail."])
     codHint:SetTextColor(unpack(T.muted))
   end
   RefreshSubject() -- a C.O.D. amount isn't a subject
@@ -500,7 +500,7 @@ end
 local function Send()
   local name = strtrim(toBox:GetText() or "")
   if name == "" then
-    SetStatus("Who to? Type a name.", true)
+    SetStatus(L["Who to? Type a name."], true)
     toBox:SetFocus()
     return
   end
@@ -508,32 +508,32 @@ local function Send()
   local items = UpdateSlots()
   if cod then
     if C_Mail and C_Mail.IsCODEnabled and not C_Mail.IsCODEnabled() then
-      SetStatus("C.O.D. isn't available on this account.", true)
+      SetStatus(L["C.O.D. isn't available on this account."], true)
       return
     elseif items == 0 then
-      SetStatus("C.O.D. needs at least one attachment.", true)
+      SetStatus(L["C.O.D. needs at least one attachment."], true)
       return
     elseif money == 0 then
-      SetStatus("Type how much they pay to take the items.", true)
+      SetStatus(L["Type how much they pay to take the items."], true)
       goldBox:SetFocus()
       return
     end
   end
   if money == 0 and items == 0 and strtrim(bodyBox:GetText() or "") == "" then
-    SetStatus("Nothing to send.", true)
+    SetStatus(L["Nothing to send."], true)
     return
   end
   local subject = strtrim(subjectBox:GetText() or "")
   if subject == "" then
     subject = SubjectFor()
     if subject == "" then
-      subject = "Hi"
+      subject = L["Hi"]
     end
   end
   local postageCost = GetSendMailPrice and GetSendMailPrice() or 0
   if cod then
     if postageCost > GetMoney() then
-      SetStatus("Not enough gold for the postage.", true)
+      SetStatus(L["Not enough gold for the postage."], true)
       return
     end
     SetSendMailMoney(0)
@@ -541,7 +541,7 @@ local function Send()
     lastCOD = money
   else
     if money + postageCost > GetMoney() then
-      SetStatus("Not enough gold.", true)
+      SetStatus(L["Not enough gold."], true)
       return
     end
     SetSendMailMoney(money)
@@ -554,7 +554,7 @@ local function Send()
   MR.Log("send", "to %s: %d attachments, %s %d copper, subject %q", name, items, cod and "C.O.D." or "gold",
     money, subject)
   sendButton:Disable()
-  SetStatus("Sending...")
+  SetStatus(L["Sending..."])
   SendMail(name, subject, bodyBox:GetText() or "")
 end
 
@@ -569,19 +569,19 @@ end
 
 function SendTab.Build(page)
   sendPage = page
-  local toLabel = Label(page, "To")
+  local toLabel = Label(page, L["To"])
   toLabel:SetPoint("TOPLEFT", 2, -2)
   toBox = UI.EditBox(page, 250, 24)
   toBox.holder:SetPoint("TOPLEFT", toLabel, "BOTTOMLEFT", -2, -3)
   toBox:SetMaxLetters(48)
 
-  local alts = UI.Button(page, "Alts", 80, 20, "alt")
+  local alts = UI.Button(page, L["Alts"], 80, 20, "alt")
   alts:SetPoint("TOPLEFT", toBox.holder, "BOTTOMLEFT", 0, -4)
   alts:SetScript("OnClick", function(self) OpenPicker(self, "alts") end)
-  local guild = UI.Button(page, "Guild", 80, 20, "guild")
+  local guild = UI.Button(page, L["Guild"], 80, 20, "guild")
   guild:SetPoint("LEFT", alts, "RIGHT", 6, 0)
   guild:SetScript("OnClick", function() OpenPicker(alts, "guild") end)
-  local last = UI.Button(page, "Last", 70, 20)
+  local last = UI.Button(page, L["Last"], 70, 20)
   last:SetPoint("LEFT", guild, "RIGHT", 6, 0)
   last:SetScript("OnClick", function()
     local recent = MR.Contacts.Recent()[1]
@@ -591,20 +591,20 @@ function SendTab.Build(page)
   end)
   last:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Last recipient", 1, 1, 1)
-    GameTooltip:AddLine(MR.Contacts.Recent()[1] or "None yet", nil, nil, nil, true)
+    GameTooltip:SetText(L["Last recipient"], 1, 1, 1)
+    GameTooltip:AddLine(MR.Contacts.Recent()[1] or L["None yet"], nil, nil, nil, true)
     GameTooltip:Show()
   end)
   last:HookScript("OnLeave", GameTooltip_Hide)
 
-  local subjectLabel = Label(page, "Subject")
+  local subjectLabel = Label(page, L["Subject"])
   subjectLabel:SetPoint("TOPLEFT", alts, "BOTTOMLEFT", 2, -10)
   subjectBox = UI.EditBox(page, 396, 24)
   subjectBox.holder:SetPoint("TOPLEFT", subjectLabel, "BOTTOMLEFT", -2, -3)
   subjectBox.holder:SetPoint("RIGHT", page, "RIGHT", 0, 0)
   subjectBox:SetMaxLetters(64)
 
-  local bodyLabel = Label(page, "Message")
+  local bodyLabel = Label(page, L["Message"])
   bodyLabel:SetPoint("TOPLEFT", subjectBox.holder, "BOTTOMLEFT", 2, -8)
   local bodyBack = UI.Panel(page, "inputBack", "inputEdge")
   bodyBack:SetPoint("TOPLEFT", bodyLabel, "BOTTOMLEFT", -2, -3)
@@ -625,16 +625,16 @@ function SendTab.Build(page)
   bodyBack:EnableMouse(true)
   bodyBack:SetScript("OnMouseDown", function() bodyBox:SetFocus() end)
 
-  local attachLabel = Label(page, "Attachments")
+  local attachLabel = Label(page, L["Attachments"])
   local attachHint = UI.Color(UI.Text(page, T.font), "faint")
   attachHint:SetPoint("LEFT", attachLabel, "RIGHT", 6, 0)
-  attachHint:SetText("(right-click items in your bags, Alt+right-click for every stack)")
+  attachHint:SetText(L["(right-click items in your bags, Alt+right-click for every stack)"])
   attachLabel:SetPoint("TOPLEFT", bodyBack, "BOTTOMLEFT", 2, -8)
   BuildSlots(page, attachLabel)
 
   -- Send gold / C.O.D.: the same boxes, either gold sent or what the recipient pays for the attachments
   codButtons = {}
-  for i, text in ipairs({ "Send gold", "C.O.D." }) do
+  for i, text in ipairs({ L["Send gold"], L["C.O.D."] }) do
     local button = UI.Button(page, text, 84, 20, "tab")
     if i == 1 then
       button:SetPoint("TOPLEFT", attachLabel, "BOTTOMLEFT", -2, -(6 + 2 * (SLOT_SIZE + 4) + 4))
@@ -663,10 +663,10 @@ function SendTab.Build(page)
     statusText:SetTextColor(unpack(statusText.bad and T.bad or T.good))
   end)
 
-  sendButton = UI.Button(page, "Send", 110, 26, "primary")
+  sendButton = UI.Button(page, L["Send"], 110, 26, "primary")
   sendButton:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
   sendButton:SetScript("OnClick", Send)
-  local clear = UI.Button(page, "Clear", 70, 26, "danger")
+  local clear = UI.Button(page, L["Clear"], 70, 26, "danger")
   clear:SetPoint("RIGHT", sendButton, "LEFT", -6, 0)
   clear:SetScript("OnClick", function()
     Clear()
@@ -740,9 +740,9 @@ function SendTab.Build(page)
         MR.Contacts.Remember(lastRecipient)
         MR.Log("send", "sent to %s", lastRecipient)
         if lastCOD then
-          SetStatus(("Sent to %s, C.O.D. %s."):format(lastRecipient, MR.Money(lastCOD)))
+          SetStatus(L["Sent to %s, C.O.D. %s."]:format(lastRecipient, MR.Money(lastCOD)))
         else
-          SetStatus(("Sent to %s."):format(lastRecipient))
+          SetStatus(L["Sent to %s."]:format(lastRecipient))
         end
         lastRecipient = nil
       end
@@ -752,7 +752,7 @@ function SendTab.Build(page)
       sendButton:Enable()
       if lastRecipient then
         MR.Log("send", "failed to %s", lastRecipient)
-        SetStatus("The mail wasn't sent.", true)
+        SetStatus(L["The mail wasn't sent."], true)
         lastRecipient = nil
       end
     end

@@ -1,4 +1,5 @@
 local _, MR = ...
+local L = MR.L
 
 -- A record of every mail Pmail emptied, so auction mail that's been taken and deleted can still be looked
 -- up. Saved per character in PmailDB.history["Name-Realm"], oldest first.
@@ -107,7 +108,7 @@ local function Decode(line)
   end
   local template = TEMPLATES[kind]
   if (sender or "") == "" and template then
-    entry.sender = "Auction House"
+    entry.sender = L["Auction House"]
     entry.subject = template:format(subject or "")
   else
     entry.sender = sender ~= "" and sender or UNKNOWN

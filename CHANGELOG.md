@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Simplified Chinese: Pmail shows in Chinese on zhCN clients.
+
 ## 1.0.5
 
 - Open All no longer plays a sound when it finishes.
