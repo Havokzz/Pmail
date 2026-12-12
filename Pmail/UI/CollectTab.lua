@@ -82,7 +82,9 @@ local BADGE_TEXT = {
 }
 
 local badge
-local function ShowBadge(kind)
+-- `above`: sit on top of the tooltip instead of inside it, for an item tooltip whose first line is the
+-- item's name.
+local function ShowBadge(kind, above)
   if not badge then
     badge = CreateFrame("Frame", nil, GameTooltip)
     badge:SetHeight(16)
@@ -105,7 +107,11 @@ local function ShowBadge(kind)
   badge.text:SetText(BADGE_TEXT[kind] or BADGE_TEXT.other)
   badge:SetWidth(badge.text:GetStringWidth() + 14)
   badge:ClearAllPoints()
-  badge:SetPoint("TOPLEFT", GameTooltip, "TOPLEFT", 10, -9)
+  if above then
+    badge:SetPoint("BOTTOMLEFT", GameTooltip, "TOPLEFT", 4, 2)
+  else
+    badge:SetPoint("TOPLEFT", GameTooltip, "TOPLEFT", 10, -9)
+  end
   badge:SetFrameLevel(GameTooltip:GetFrameLevel() + 5)
   badge:Show()
 end
@@ -155,7 +161,15 @@ local function CreateRow(row)
       return
     end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(" ") -- room for the badge
+    -- A mail with one item shows the game's own tooltip for it (stats, armour, level for gear), with the
+    -- mail's details under it. Several items are listed by name.
+    local single = #mail.items == 1 and mail.items[1].slot and GameTooltip.SetInboxItem
+    if single then
+      GameTooltip:SetInboxItem(mail.index, mail.items[1].slot)
+      GameTooltip:AddLine(" ")
+    else
+      GameTooltip:SetText(" ") -- room for the badge
+    end
     GameTooltip:AddLine(mail.subject ~= "" and mail.subject or mail.sender, 1, 1, 1)
     GameTooltip:AddLine(mail.sender, 0.62, 0.66, 0.74) -- the game's tooltip stays dark in both themes
     if mail.money > 0 then
@@ -164,7 +178,7 @@ local function CreateRow(row)
     if mail.spent then
       GameTooltip:AddDoubleLine(L["Paid"], MR.Money(mail.spent), 1, 0.82, 0, 1, 1, 1)
     end
-    for _, item in ipairs(mail.items) do
+    for _, item in ipairs(single and {} or mail.items) do
       local color = item.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[item.quality]
       local r, g, b = 1, 1, 1
       if color then
@@ -183,7 +197,7 @@ local function CreateRow(row)
       GameTooltip:AddLine(L["Click to take everything in this mail."], 0.6, 0.6, 0.6)
     end
     GameTooltip:Show()
-    ShowBadge(mail.kind)
+    ShowBadge(mail.kind, single)
   end)
   row:SetScript("OnLeave", GameTooltip_Hide)
 end

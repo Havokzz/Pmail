@@ -72,7 +72,16 @@ local function CreateRow(row)
       return
     end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(" ") -- room for the badge
+    -- One item: the game's tooltip for it (from the item's ID, so without a random suffix or enchant the
+    -- mail's copy may have had), then the mail's details. Several items are listed by name.
+    local only = entry.items and #entry.items == 1 and entry.items[1]
+    local single = only and only.itemID and GameTooltip.SetItemByID
+    if single then
+      GameTooltip:SetItemByID(only.itemID)
+      GameTooltip:AddLine(" ")
+    else
+      GameTooltip:SetText(" ") -- room for the badge
+    end
     GameTooltip:AddLine(entry.subject ~= "" and entry.subject or entry.sender or "?", 1, 1, 1)
     GameTooltip:AddLine(("%s, %s"):format(tostring(entry.sender), date(L["%d %b %Y %H:%M"], entry.t)), 0.62, 0.66, 0.74)
     if (entry.money or 0) > 0 then
@@ -81,11 +90,11 @@ local function CreateRow(row)
     if entry.spent then
       GameTooltip:AddDoubleLine(L["Paid"], MR.Money(entry.spent), 1, 0.82, 0, 1, 1, 1)
     end
-    for _, item in ipairs(entry.items or {}) do
+    for _, item in ipairs(single and {} or entry.items or {}) do
       GameTooltip:AddLine(("%s x%d"):format(item.name or ("item " .. tostring(item.itemID)), item.count or 1), 1, 1, 1)
     end
     GameTooltip:Show()
-    MR.CollectTab.ShowBadge(entry.kind)
+    MR.CollectTab.ShowBadge(entry.kind, single)
   end)
   row:SetScript("OnLeave", GameTooltip_Hide)
 end

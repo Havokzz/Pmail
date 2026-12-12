@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Hovering a mail with one item shows the item's full tooltip, so gear shows its stats, with the mail's details below.
+
 ## 1.1.0
 
 - Simplified Chinese: Pmail shows in Chinese on zhCN clients.
