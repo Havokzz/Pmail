@@ -306,7 +306,7 @@ function UI.EditBox(parent, width, height)
   return box
 end
 
-function UI.CheckBox(parent, text, tooltip)
+function UI.CheckBox(parent, text, tooltip, title)
   local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
   check:SetSize(22, 22)
   local label = UI.Color(UI.Text(check, T.font), "text")
@@ -316,7 +316,7 @@ function UI.CheckBox(parent, text, tooltip)
   if tooltip then
     check:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText(text, 1, 1, 1)
+      GameTooltip:SetText(title or text, 1, 1, 1)
       GameTooltip:AddLine(tooltip, nil, nil, nil, true)
       GameTooltip:Show()
     end)

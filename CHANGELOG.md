@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Gold button next to Open All: collects only the gold and leaves the items in the mail.
+
 ## 1.1.1
 
 - Hovering a mail with one item shows the item's full tooltip, so gear shows its stats, with the mail's details below.

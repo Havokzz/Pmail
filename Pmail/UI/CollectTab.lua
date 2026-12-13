@@ -11,7 +11,7 @@ local UI, T = MR.UI, MR.Theme
 local ROW_HEIGHT = 34
 
 local stats = {}
-local openAll, stop, status, list
+local openAll, goldButton, stop, status, list
 
 local KIND_LABELS = {
   sale = L["Sold"], won = L["Won"], outbid = L["Outbid"], expired = L["Expired"], cancelled = L["Cancelled"],
@@ -251,6 +251,7 @@ end
 local function UpdateButtons()
   local running = MR.Collector.IsRunning()
   openAll:SetEnabled(not running and MR.mailOpen == true)
+  goldButton:SetEnabled(not running and MR.mailOpen == true)
   stop:SetEnabled(running)
 end
 
@@ -266,16 +267,29 @@ function CollectTab.Build(page)
   stats.sales = StatCell(summary, 1, 3, L["Gold from sales"], "sales")
   stats.last = StatCell(summary, 2, 3, L["Outbid refunds"], "money")
 
-  openAll = UI.Button(page, L["Open All"], 110, 26, "primary")
+  openAll = UI.Button(page, L["Open All"], 100, 26, "primary")
   openAll:SetPoint("TOPLEFT", summary, "BOTTOMLEFT", 0, -8)
   openAll:SetScript("OnClick", function() MR.Collector.Start() end)
 
-  stop = UI.Button(page, L["Stop"], 70, 26, "danger")
-  stop:SetPoint("LEFT", openAll, "RIGHT", 6, 0)
+  -- the gold only: items stay in the mail
+  goldButton = UI.Button(page, L["Gold"], 70, 26, "tab")
+  goldButton:SetPoint("LEFT", openAll, "RIGHT", 6, 0)
+  goldButton:SetScript("OnClick", function() MR.Collector.Start(true) end)
+  goldButton:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L["Collect gold only"], 1, 1, 1)
+    GameTooltip:AddLine(L["Takes the gold from sales, outbid refunds and players. Items stay in the mail."], nil,
+      nil, nil, true)
+    GameTooltip:Show()
+  end)
+  goldButton:HookScript("OnLeave", GameTooltip_Hide)
+
+  stop = UI.Button(page, L["Stop"], 60, 26, "danger")
+  stop:SetPoint("LEFT", goldButton, "RIGHT", 6, 0)
   stop:SetScript("OnClick", function() MR.Collector.Stop("stopped") end)
 
-  local ahOnly = UI.CheckBox(page, L["Auction house mail only"],
-    L["Open All skips mail from players and only takes auction house mail."])
+  local ahOnly = UI.CheckBox(page, L["AH mail only"],
+    L["Open All skips mail from players and only takes auction house mail."], L["Auction house mail only"])
   ahOnly:SetPoint("LEFT", stop, "RIGHT", 10, 0)
   ahOnly:SetChecked(MR.Setting("ahOnly"))
   ahOnly:SetScript("OnClick", function(self) MR.SetSetting("ahOnly", self:GetChecked()) end)

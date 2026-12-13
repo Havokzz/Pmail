@@ -34,6 +34,7 @@ for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
 end
 
 local running = false
+local goldOnly = false -- the Gold button: take gold, leave every item in the mail
 local target           -- when set, only this mail is emptied: { sender, subject, daysLeft }
 local failed = {}      -- [itemID] = true: the game refused it; cleared when the bags change
 local waitBags = nil   -- GetTime() deadline while waiting for the bags after taking an item
@@ -192,7 +193,7 @@ function Collector.Stop(reason)
   MR.Fire("COLLECT_STOPPED", reason)
 end
 
-local function Begin(mailTarget)
+local function Begin(mailTarget, onlyGold)
   if not MR.mailOpen then
     return
   end
@@ -200,6 +201,7 @@ local function Begin(mailTarget)
     Collector.Stop("stopped")
   end
   running, target, pending, waitBags, awaiting = true, mailTarget, nil, nil, nil
+  goldOnly = onlyGold == true
   wipe(failed)
   wipe(tries)
   wipe(givenUp)
@@ -216,8 +218,9 @@ local function Begin(mailTarget)
   MR.Fire("COLLECT_STARTED")
 end
 
-function Collector.Start()
-  Begin(nil)
+-- Open All; with goldOnly, only the gold (sales, refunds, gold from players) and no items.
+function Collector.Start(onlyGold)
+  Begin(nil, onlyGold)
 end
 
 -- Empty a single mail (clicking it in the list).
@@ -299,7 +302,7 @@ local function TakeNext()
             end
           end
         end
-        if (itemCount or 0) > 0 then
+        if (itemCount or 0) > 0 and not goldOnly then
           for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
             local name, itemID, _, count = GetInboxItem(index, slot)
             if name or itemID then
