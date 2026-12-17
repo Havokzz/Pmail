@@ -58,7 +58,7 @@ local function Create()
   -- the title bar is the drag handle
   local handle = CreateFrame("Frame", nil, frame)
   handle:SetPoint("TOPLEFT", 1, -1)
-  handle:SetPoint("TOPRIGHT", -160, -1) -- stops short of the theme, Blizzard and close buttons
+  handle:SetPoint("TOPRIGHT", -190, -1) -- stops short of the cooldowns, theme, Blizzard and close buttons
   handle:SetHeight(30)
   handle:EnableMouse(true)
   handle:RegisterForDrag("LeftButton")
@@ -138,6 +138,28 @@ local function Create()
   end)
   theme:HookScript("OnLeave", GameTooltip_Hide)
 
+  -- a clock: shows or hides the crafting cooldowns panel on the right; lit while it's shown
+  local clock = UI.Button(frame, "", 24, 18)
+  clock:SetPoint("RIGHT", theme, "LEFT", -4, 0)
+  local clockIcon = clock:CreateTexture(nil, "OVERLAY")
+  clockIcon:SetSize(14, 14)
+  clockIcon:SetPoint("CENTER")
+  clockIcon:SetTexture("Interface/Icons/INV_Misc_PocketWatch_01")
+  clockIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  clock:SetScript("OnClick", function()
+    MR.CooldownPanel.SetShown(not MR.CooldownPanel.IsShown())
+  end)
+  clock:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L["Crafting cooldowns"], 1, 1, 1)
+    GameTooltip:AddLine(L["Mooncloth, transmutes and the Salt Shaker on all your characters. Click to show or hide."],
+      nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  clock:HookScript("OnLeave", GameTooltip_Hide)
+  clock:SetSelected(MR.CooldownPanel.IsShown())
+  MR.On("COOLDOWN_PANEL", function(show) clock:SetSelected(show) end)
+
   for i, name in ipairs({ L["Collect"], L["Send"], L["History"] }) do
     local tab = UI.Button(frame, name, 100, 24, "tab")
     tab:SetPoint("TOPLEFT", 12 + (i - 1) * 104, -36)
@@ -153,6 +175,7 @@ local function Create()
   MR.CollectTab.Build(pages[1])
   MR.SendTab.Build(pages[2])
   MR.HistoryTab.Build(pages[3])
+  MR.CooldownPanel.Build(frame)
   -- Escape needs nothing here: the invisible MailFrame is still the open panel, so Escape closes it and
   -- MAIL_CLOSED hides this window.
 end

@@ -34,6 +34,12 @@ A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game
 - Search by item, subject or sender, with totals for sales and spending of what's shown.
 - Keeps the last 30 days, up to 1,000 mails per character, so it stays small however much you snipe.
 
+## Crafting cooldowns
+
+- A panel beside the window lists your **Mooncloth**, **transmute** and **Salt Shaker** cooldowns on every character, with how long each has left or **Ready**.
+- Each character's timers are saved as you play it, so logged-off alts count down too. Other cooldown crafts are picked up once you see them on cooldown in a profession window.
+- Show or hide it with the clock button in the title bar.
+
 ## Works with Auctionator: Profiteer
 
 Pmail is a companion to [Auctionator: Profiteer](https://www.curseforge.com/projects/1816761), and it doesn't need it.

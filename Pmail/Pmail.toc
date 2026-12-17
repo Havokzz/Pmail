@@ -17,9 +17,11 @@ Locales\zhCN.lua
 Contacts.lua
 Inbox.lua
 History.lua
+Cooldowns.lua
 Collector.lua
 UI\Widgets.lua
 UI\Window.lua
 UI\CollectTab.lua
 UI\SendTab.lua
 UI\HistoryTab.lua
+UI\CooldownPanel.lua

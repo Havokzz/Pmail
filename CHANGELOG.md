@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Crafting cooldowns: a panel beside the window shows Mooncloth, transmute and Salt Shaker cooldowns for all your characters. Show or hide it with the clock button in the title bar.
+
 ## 1.2.0
 
 - Gold button next to Open All: collects only the gold and leaves the items in the mail.

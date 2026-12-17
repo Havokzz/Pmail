@@ -158,3 +158,17 @@ L["/pmail reset - put the window back over the mailbox"] = "/pmail reset - 把�
 L["/pmail theme - switch between the dark and light look"] = "/pmail theme - 在深色和浅色外观之间切换"
 L["/pmail forget - clear the recent recipients list"] = "/pmail forget - 清除最近的收件人列表"
 L["/pmail log on|off|clear - troubleshooting log (now %s, %d lines)"] = "/pmail log on|off|clear - 故障排查日志（当前：%s，%d 行）"
+
+-- Crafting cooldowns panel
+L["Cooldowns"] = "冷却"
+L["Cooldowns (%d ready)"] = "冷却（%d 个就绪）"
+L["Crafting cooldowns"] = "制造冷却"
+L["Mooncloth, transmutes and the Salt Shaker on all your characters. Click to show or hide."] = "所有角色的月布、转化和盐瓶冷却。点击显示或隐藏。"
+L["Ready"] = "就绪"
+L["Ready at %s"] = "就绪时间：%s"
+L["%dd %dh"] = "%d天%d小时"
+L["%dh %dm"] = "%d小时%d分钟"
+L["Transmute"] = "转化"
+L["Mooncloth"] = "月布"
+L["Salt Shaker"] = "盐瓶"
+L["No cooldown crafts yet. A character shows up here once it knows Mooncloth, a transmute or has a Salt Shaker, and logs in with Pmail on."] = "还没有冷却制造。角色学会月布或转化、或者有盐瓶，并在启用 Pmail 的情况下登录后，就会显示在这里。"
