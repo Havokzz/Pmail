@@ -60,7 +60,8 @@ function MR.Log(category, text, ...)
     text = ok and formatted or (text .. " (format failed)")
   end
   local log = PmailDB.log
-  log[#log + 1] = ("%s [%s] %s"):format(date("%m-%d %H:%M:%S"), category, tostring(text))
+  -- the clock time, then the game clock (GetTime, seconds to the millisecond) to time steps exactly
+  log[#log + 1] = ("%s (%.3f) [%s] %s"):format(date("%m-%d %H:%M:%S"), GetTime(), category, tostring(text))
   if #log > MAX_LOG then
     table.remove(log, 1)
   end

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- Open All takes items faster: it moves on as soon as each take is done, and deletes emptied auction mail at the end instead of between items.
+- Emptied auction mail no longer shows in the list while Open All runs.
+- Alt+right-click attaching combines partial stacks in your bags first and attaches full stacks first, so mass sends use fewer slots and less postage.
+
 ## 1.3.0
 
 - Crafting cooldowns: a panel beside the window shows Mooncloth, transmute and Salt Shaker cooldowns for all your characters. Show or hide it with the clock button in the title bar.

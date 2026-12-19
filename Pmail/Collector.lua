@@ -25,6 +25,10 @@ local Collector = MR.Collector
 
 local STEP = 0.15         -- seconds between requests (the game's own Open All uses the same)
 local BAG_WAIT = 1.0      -- longest wait for the bags to update after taking an item
+-- With fewer empty slots than this, wait for the bags to update after each item before choosing the
+-- next (a stale free-slot or stack-room count could ask for something that no longer fits). With more,
+-- a one-item-stale count can't matter, so the next take goes as soon as the last one is confirmed.
+local TIGHT = 3
 local REFRESH_WAIT = 2.0  -- wait after asking the server for more mail
 
 local REAGENT_BAG = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
@@ -47,6 +51,7 @@ local CONFIRM_WAIT = 3 -- longest wait for the game to answer a request (the inb
 local FAIL_BACKOFF = 1 -- pause after the game refuses a request, so a busy mail server can catch up
 local awaiting         -- GetTime() deadline while a request is unanswered
 local Confirmed        -- (defined below the ticker)
+
 
 -- How many listed mails still hold what `p` asks for: mails from the same sender with the same subject
 -- that still have that gold, or that item and count in that slot. Several identical auction mails are
@@ -266,6 +271,7 @@ local function TakeNext()
   local ahOnly = MR.Setting("ahOnly") and not target
   local room = BagRoom()
   local foundTarget = false
+  local emptyMail -- the first emptied auction mail seen in this pass
   local skipList = {}
   skipped = 0
 
@@ -324,43 +330,50 @@ local function TakeNext()
                     subject = subject, slot = slot, key = key }
                   pending.before = StillThere(pending)
                   pending.record = MR.History.Snapshot(index, kind)
+                  -- for the timing log: how many are in the bags before, to see when this take lands there
+                  pending.bagCount = itemID and C_Item.GetItemCount and C_Item.GetItemCount(itemID) or nil
                   MR.Log("collect", "take item: mail %d (%s) slot %d, %s (%s) x%s, try %d, free %d, stack room %d",
                     index, mailKey, slot, tostring(name), tostring(itemID), tostring(count), tries[key], room.free,
                     itemID and room.stacks[itemID] or 0)
                   TakeInboxItem(index, slot)
-                  waitBags = GetTime() + BAG_WAIT
+                  waitBags = room.free < TIGHT and GetTime() + BAG_WAIT or nil
                   return true
                 end
               end
             end
           end
         end
-        -- An auction house mail that's been emptied stays in the list until the mailbox is closed; the
-        -- game's own mailbox deletes it when you close the mail. Do the same, so it doesn't sit there.
+        -- An emptied auction house mail: noted, and deleted once there's nothing left to take (below).
         -- Never a player's letter (canReply), and never a sale still waiting on its gold
         -- ("seller_temp_invoice": the invoice is all there is until the gold arrives).
-        if (money or 0) == 0 and (itemCount or 0) == 0 and not canReply and (cod or 0) == 0 and not isGM
-          and (not InboxItemCanDelete or InboxItemCanDelete(index))
-          and GetInboxInvoiceInfo(index) ~= "seller_temp_invoice" then
-          local key = mailKey .. "|delete"
-          if not givenUp[key] then
-            tries[key] = (tries[key] or 0) + 1
-            if tries[key] > MAX_TRIES then
-              givenUp[key] = true
-              MR.Log("collect", "gave up deleting empty mail %s (%d tries)", mailKey, MAX_TRIES)
-            else
-              pending = { delete = true, sender = sender, subject = subject, key = key }
-              pending.before = StillThere(pending)
-              MR.Log("collect", "delete empty mail: mail %d (%s), try %d", index, mailKey, tries[key])
-              DeleteInboxItem(index)
-              return true
-            end
-          end
+        if not emptyMail and (money or 0) == 0 and (itemCount or 0) == 0 and not canReply and (cod or 0) == 0
+          and not isGM and (not InboxItemCanDelete or InboxItemCanDelete(index))
+          and GetInboxInvoiceInfo(index) ~= "seller_temp_invoice" and not givenUp[mailKey .. "|delete"] then
+          emptyMail = { index = index, key = mailKey .. "|delete", sender = sender, subject = subject }
         end
       end
       if target then
         break
       end
+    end
+  end
+
+  -- Nothing left to take: delete an emptied auction mail, one per step. The server deletes most of them
+  -- by itself once they're empty (log of 2026-12-18), so deleting each one between takes cost a whole
+  -- round trip per mail; left to the end, most are already gone. Ones the client still lists are
+  -- deleted here, like the game's own mailbox does when you close a mail.
+  if emptyMail then
+    local key = emptyMail.key
+    tries[key] = (tries[key] or 0) + 1
+    if tries[key] > MAX_TRIES then
+      givenUp[key] = true
+      MR.Log("collect", "gave up deleting empty mail %s (%d tries)", key, MAX_TRIES)
+    else
+      pending = { delete = true, sender = emptyMail.sender, subject = emptyMail.subject, key = key }
+      pending.before = StillThere(pending)
+      MR.Log("collect", "delete empty mail: mail %d (%s), try %d", emptyMail.index, key, tries[key])
+      DeleteInboxItem(emptyMail.index)
+      return true
     end
   end
 
@@ -425,6 +438,13 @@ ticker:SetScript("OnUpdate", function()
     Collector.Stop("stalled")
     return
   end
+  -- Gone from the mail means taken: count it right away, without waiting for the bags or the command
+  -- flag first (that wait made each item take about two seconds; log of 2026-12-18).
+  if awaiting and pending and StillThere(pending) < pending.before then
+    Confirmed()
+    nextStep = math.max(nextStep, now + STEP)
+    return
+  end
   if waitBags and now < waitBags then
     return
   end
@@ -432,11 +452,6 @@ ticker:SetScript("OnUpdate", function()
     return
   end
   if awaiting then
-    if pending and StillThere(pending) < pending.before then
-      Confirmed() -- it's gone from the mail: taken
-      nextStep = math.max(nextStep, now + STEP)
-      return
-    end
     if now < awaiting then
       lastActivity = now -- waiting for the game's answer
       return
@@ -468,8 +483,8 @@ function Confirmed()
     MR.Log("collect", "deleted empty mail: %s", tostring(p.subject))
     return -- nothing to count
   end
-  MR.Log("collect", "taken: %s", p.money and (p.money .. " copper") or (tostring(p.itemID) .. " x" .. p.count))
   local s = Collector.session
+  MR.Log("collect", "taken: %s", p.money and (p.money .. " copper") or (tostring(p.itemID) .. " x" .. p.count))
   if p.money then
     s.money = s.money + p.money
     if p.kind == "sale" then
@@ -482,6 +497,38 @@ function Confirmed()
   end
   SetStatus(L["Collecting... %s, %d item%s so far."]:format(MR.Money(s.money), s.items, s.items == 1 and "" or "s"))
 end
+
+-- Timing log ---------------------------------------------------------------------------------------------
+-- While Open All runs with the log on, notes when each part of the game's answer to an item take arrives:
+-- the item landing in the bags (its count going up), the mail list updating, MAIL_SUCCESS. Compared with
+-- the "take item" and "taken" lines, it shows the server's pace. As of 2026-12-19: the item is in the bags
+-- after ~0.16s, but the take's MAIL_SUCCESS and the list update come together at ~1.5s, and the next request
+-- has to wait for that; confirming early on MAIL_SUCCESS (a "fast path") gained nothing and was removed.
+
+local timing = CreateFrame("Frame")
+timing:RegisterEvent("BAG_UPDATE")
+timing:RegisterEvent("MAIL_INBOX_UPDATE")
+timing:RegisterEvent("MAIL_SUCCESS")
+timing:SetScript("OnEvent", function(_, event, arg)
+  if not (running and MR.Logging()) then
+    return
+  end
+  local p = pending
+  if event == "BAG_UPDATE" then
+    if p and p.itemID and p.bagCount and not p.landed then
+      local now = C_Item.GetItemCount(p.itemID)
+      if now >= p.bagCount + (p.count or 1) then
+        p.landed = true
+        MR.Log("timing", "in bags: %s x%d (bag %s)", tostring(p.itemID), p.count or 1, tostring(arg))
+      end
+    end
+  elseif event == "MAIL_INBOX_UPDATE" then
+    MR.Log("timing", "MAIL_INBOX_UPDATE%s", p and (" (waiting on " .. (p.money and "gold" or p.delete and "delete"
+      or tostring(p.itemID)) .. ")") or "")
+  elseif event == "MAIL_SUCCESS" then
+    MR.Log("timing", "MAIL_SUCCESS %s", tostring(arg))
+  end
+end)
 
 -- Events ------------------------------------------------------------------------------------------------
 

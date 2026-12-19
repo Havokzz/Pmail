@@ -241,7 +241,12 @@ end
 local function UpdateList()
   local items = {}
   for index = 1, #MR.Inbox.mails do
-    items[#items + 1] = MR.Inbox.mails[index]
+    local mail = MR.Inbox.mails[index]
+    -- an emptied auction mail is on its way out (the server or Open All deletes it): not listed
+    local emptied = mail.money == 0 and #mail.items == 0 and MR.Inbox.IsAuctionKind(mail.kind)
+    if not emptied then
+      items[#items + 1] = mail
+    end
   end
   list:SetItems(items)
 end

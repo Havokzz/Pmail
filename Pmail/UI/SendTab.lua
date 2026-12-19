@@ -350,18 +350,27 @@ end
 
 -- Attach every stack ------------------------------------------------------------------------------------
 -- Alt+right-click a stack in the bags (or an attachment) and every stack of that item goes in, up to the 12
--- attachment slots, all in the same frame: each stack is picked up from the bag and dropped in the next
--- free slot, and the game attaches it there and then. Slots filled this run are remembered, in case the
--- game's own slot list hasn't caught up yet (dropping a stack on a filled slot would swap them). A stack
--- the game won't take is put back and tried again next frame, up to 3 times.
+-- attachment slots. Postage is per attachment, so it's done in two steps:
+--   1. Combine: partial stacks in the bags are merged (the smallest onto the fullest partial one, again
+--      and again) until at most one partial stack is left, so the same amount takes fewer slots.
+--   2. Attach: full stacks first, then the rest from largest to smallest, so what doesn't fit in one mail
+--      is the smallest leftovers.
+-- Attaching happens all in the same frame: each stack is picked up from the bag and dropped in the next free
+-- slot, and the game attaches it there and then. Slots filled this run are remembered, in case the game's
+-- own slot list hasn't caught up yet (dropping a stack on a filled slot would swap them). A stack the game
+-- won't take is put back and tried again next frame, up to 3 times.
 
 local BAGS = {}
 for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
   BAGS[#BAGS + 1] = bag
 end
 local MAX_ATTACH_TRIES = 3
+local MAX_MERGES = 40       -- a safety limit on combining steps
+local MERGE_WAIT = 2        -- longest wait for a merge to settle in the bags
 local queue, queueName, queueAdded, queueTotal = {}, nil, 0, 0
 local usedSlots = {} -- send slots filled this run
+local phase, queueItem, merges, mergeSettle, lastMerge, stuck
+local attachedLock = {} -- stacks already attached when this run started (locked for good, not merging)
 local attacher = CreateFrame("Frame")
 attacher:Hide()
 
@@ -373,6 +382,24 @@ local function FreeSendSlot()
   end
 end
 
+local function MaxStack(itemID)
+  return (C_Item.GetItemMaxStackCount and C_Item.GetItemMaxStackCount(itemID)) or select(8, C_Item.GetItemInfo(itemID)) or 1
+end
+
+-- Every stack of itemID in the bags that isn't locked (a stack that's attached already is locked).
+local function Stacks(itemID)
+  local stacks = {}
+  for _, bag in ipairs(BAGS) do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+      local info = C_Container.GetContainerItemInfo(bag, slot)
+      if info and info.itemID == itemID and not info.isLocked then
+        stacks[#stacks + 1] = { bag = bag, slot = slot, itemID = itemID, count = info.stackCount or 1 }
+      end
+    end
+  end
+  return stacks
+end
+
 local function FinishAttaching(stoppedFull)
   attacher:Hide()
   local left = #queue
@@ -380,13 +407,70 @@ local function FinishAttaching(stoppedFull)
   if queueTotal == 0 then
     return
   end
+  local combined = merges > 0 and L["Combined %d partial stack%s. "]:format(merges, merges == 1 and "" or "s") or ""
   if stoppedFull and left > 0 then
-    SetStatus(L["Attached %d stack%s of %s. %d more didn't fit: send this, then Alt+right-click again."]:format(
+    SetStatus(combined .. L["Attached %d stack%s of %s. %d more didn't fit: send this, then Alt+right-click again."]:format(
       queueAdded, queueAdded == 1 and "" or "s", queueName or "it", left), true)
   else
-    SetStatus(L["Attached %d stack%s of %s."]:format(queueAdded, queueAdded == 1 and "" or "s", queueName or "it"))
+    SetStatus(combined .. L["Attached %d stack%s of %s."]:format(queueAdded, queueAdded == 1 and "" or "s",
+      queueName or "it"))
   end
-  MR.Log("send", "attach all %s: %d of %d stacks, %d left", tostring(queueName), queueAdded, queueTotal, left)
+  MR.Log("send", "attach all %s: %d merges, %d of %d stacks attached, %d left", tostring(queueName), merges,
+    queueAdded, queueTotal, left)
+end
+
+-- Step 2: the attach queue, full stacks first, then the largest partials.
+local function StartAttaching()
+  phase = "attach"
+  wipe(queue)
+  for _, stack in ipairs(Stacks(queueItem)) do
+    queue[#queue + 1] = stack
+  end
+  table.sort(queue, function(a, b)
+    if a.count ~= b.count then
+      return a.count > b.count
+    end
+    return a.bag < b.bag or (a.bag == b.bag and a.slot < b.slot)
+  end)
+  queueTotal = #queue
+  if queueTotal == 0 then
+    attacher:Hide()
+    SetStatus(L["Every stack of %s is attached already."]:format(queueName))
+  end
+end
+
+-- Step 1: one merge of the smallest partial stack onto the fullest one; false when there's nothing to do.
+local function MergeStep()
+  local max = MaxStack(queueItem)
+  if max <= 1 or merges >= MAX_MERGES or stuck >= 3 then
+    return false
+  end
+  local partials = {}
+  for _, stack in ipairs(Stacks(queueItem)) do
+    if stack.count < max then
+      partials[#partials + 1] = stack
+    end
+  end
+  if #partials < 2 then
+    return false
+  end
+  table.sort(partials, function(a, b) return a.count < b.count end)
+  local from, to = partials[1], partials[#partials]
+  -- the same pair again means the last merge changed nothing: give up after a few
+  local pair = from.bag .. ":" .. from.slot .. ">" .. to.bag .. ":" .. to.slot .. "=" .. from.count .. "+" .. to.count
+  stuck = pair == lastMerge and stuck + 1 or 0
+  lastMerge = pair
+  C_Container.PickupContainerItem(from.bag, from.slot)
+  C_Container.PickupContainerItem(to.bag, to.slot)
+  if CursorHasItem() then
+    ClearCursor() -- didn't combine: put it back and stop combining
+    MR.Log("send", "attach all %s: combining refused (bag %d slot %d onto bag %d slot %d)", tostring(queueName),
+      from.bag, from.slot, to.bag, to.slot)
+    return false
+  end
+  merges = merges + 1
+  mergeSettle = GetTime() + MERGE_WAIT
+  return true
 end
 
 attacher:SetScript("OnUpdate", function()
@@ -394,9 +478,34 @@ attacher:SetScript("OnUpdate", function()
     FinishAttaching(false)
     return
   end
+  if CursorHasItem() then
+    return -- something's on the cursor: wait for the next frame
+  end
+  if phase == "merge" then
+    -- wait for the last merge to land: its stacks are locked until the bags update
+    if mergeSettle then
+      local busy = false
+      for _, bag in ipairs(BAGS) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+          local info = C_Container.GetContainerItemInfo(bag, slot)
+          if info and info.itemID == queueItem and info.isLocked and not attachedLock[bag .. ":" .. slot] then
+            busy = true
+          end
+        end
+      end
+      if busy and GetTime() < mergeSettle then
+        return
+      end
+      mergeSettle = nil
+    end
+    if not MergeStep() then
+      StartAttaching()
+    end
+    return
+  end
   while queue[1] do
     if CursorHasItem() then
-      return -- something's on the cursor: wait for the next frame
+      return
     end
     local stack = queue[1]
     local info = C_Container.GetContainerItemInfo(stack.bag, stack.slot)
@@ -427,30 +536,35 @@ attacher:SetScript("OnUpdate", function()
   FinishAttaching(false)
 end)
 
--- Attach every stack of itemID in the bags that isn't attached already.
+-- Attach every stack of itemID in the bags that isn't attached already, combining partial stacks first.
 function AttachAll(itemID)
   if not itemID or attacher:IsShown() then
     return
   end
   wipe(queue)
-  queueAdded, queueName = 0, C_Item.GetItemInfo(itemID) or ("item " .. itemID)
+  wipe(usedSlots)
+  -- stacks locked now are attached already: they're not waited on while combining
+  attachedLock = {}
   for _, bag in ipairs(BAGS) do
     for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
       local info = C_Container.GetContainerItemInfo(bag, slot)
-      -- a stack that's already attached is locked in the bag
-      if info and info.itemID == itemID and not info.isLocked then
-        queue[#queue + 1] = { bag = bag, slot = slot, itemID = itemID }
+      if info and info.itemID == itemID and info.isLocked then
+        attachedLock[bag .. ":" .. slot] = true
       end
     end
   end
-  queueTotal = #queue
-  wipe(usedSlots)
-  MR.Log("send", "attach all %s: %d stacks in the bags, %d free slots", tostring(queueName), queueTotal,
-    (function() local n = 0 for i = 1, SLOTS do if not HasSendMailItem(i) then n = n + 1 end end return n end)())
-  if queueTotal == 0 then
+  queueItem, queueAdded, queueTotal = itemID, 0, 0
+  queueName = C_Item.GetItemInfo(itemID) or ("item " .. itemID)
+  merges, mergeSettle, lastMerge, stuck = 0, nil, nil, 0
+  local stacks = Stacks(itemID)
+  MR.Log("send", "attach all %s: %d stacks in the bags (max %d each), %d free slots", tostring(queueName), #stacks,
+    MaxStack(itemID), (function() local n = 0 for i = 1, SLOTS do if not HasSendMailItem(i) then n = n + 1 end end return n end)())
+  if #stacks == 0 then
     SetStatus(L["Every stack of %s is attached already."]:format(queueName))
     return
   end
+  queueTotal = #stacks
+  phase = "merge"
   attacher:Show()
 end
 
