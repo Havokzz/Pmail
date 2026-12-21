@@ -88,7 +88,7 @@ local function CreateRow(row)
       GameTooltip:AddLine(MR.Money(entry.money), 1, 1, 1)
     end
     if entry.spent then
-      GameTooltip:AddDoubleLine(L["Paid"], MR.Money(entry.spent), 1, 0.82, 0, 1, 1, 1)
+      UI.AddPaid(entry.spent, entry.items)
     end
     for _, item in ipairs(single and {} or entry.items or {}) do
       GameTooltip:AddLine(("%s x%d"):format(item.name or ("item " .. tostring(item.itemID)), item.count or 1), 1, 1, 1)

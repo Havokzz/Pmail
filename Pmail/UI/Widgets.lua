@@ -191,6 +191,19 @@ function UI.MoneyOut(copper)
   return UI.Hex("bad") .. "-" .. MR.Money(copper) .. "|r"
 end
 
+-- Tooltip lines for what a won mail cost: "Paid" and, when it held more than one item, "Per item"
+-- (the price over every item in it, rounded to the copper).
+function UI.AddPaid(spent, items)
+  GameTooltip:AddDoubleLine(MR.L["Paid"], MR.Money(spent), 1, 0.82, 0, 1, 1, 1)
+  local total = 0
+  for _, item in ipairs(items or {}) do
+    total = total + (item.count or 1)
+  end
+  if total > 1 then
+    GameTooltip:AddDoubleLine(MR.L["Per item"], MR.Money(math.floor(spent / total + 0.5)), 1, 0.82, 0, 1, 1, 1)
+  end
+end
+
 -- Text that's always the theme's `key` colour.
 function UI.Color(fontString, key)
   UI.Skin(function() fontString:SetTextColor(unpack(T[key])) end)

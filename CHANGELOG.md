@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- Tooltips for auction wins of more than one item show the average price per item.
+
 ## 1.3.1
 
 - Open All takes items faster: it moves on as soon as each take is done, and deletes emptied auction mail at the end instead of between items.

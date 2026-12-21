@@ -176,7 +176,7 @@ local function CreateRow(row)
       GameTooltip:AddLine(MR.Money(mail.money), 1, 1, 1)
     end
     if mail.spent then
-      GameTooltip:AddDoubleLine(L["Paid"], MR.Money(mail.spent), 1, 0.82, 0, 1, 1, 1)
+      UI.AddPaid(mail.spent, mail.items)
     end
     for _, item in ipairs(single and {} or mail.items) do
       local color = item.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[item.quality]
