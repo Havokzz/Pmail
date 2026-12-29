@@ -277,7 +277,7 @@ function CollectTab.Build(page)
   openAll:SetScript("OnClick", function() MR.Collector.Start() end)
 
   -- the gold only: items stay in the mail
-  goldButton = UI.Button(page, L["Gold"], 70, 26, "tab")
+  goldButton = UI.Button(page, L["Gold only"], 84, 26, "gold")
   goldButton:SetPoint("LEFT", openAll, "RIGHT", 6, 0)
   goldButton:SetScript("OnClick", function() MR.Collector.Start(true) end)
   goldButton:HookScript("OnEnter", function(self)

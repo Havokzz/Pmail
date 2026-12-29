@@ -28,6 +28,14 @@ local SALT_SHAKER = 15846 -- an item: its use makes Refined Deeprock Salt
 
 local GCD = 1.6 -- shorter than this is the global cooldown, not a craft's
 
+-- The game hides cooldowns from add-ons at times, such as in combat: the numbers come back "secret", and
+-- comparing one is an error. Every number is checked before it's used, and a hidden one counts as unknown.
+local IsSecret = issecretvalue or function() return false end
+
+local function CooldownsHidden()
+  return C_Secrets and C_Secrets.ShouldCooldownsBeSecret and C_Secrets.ShouldCooldownsBeSecret() or false
+end
+
 local transmuteSet = {}
 for _, id in ipairs(TRANSMUTES) do
   transmuteSet[id] = true
@@ -67,29 +75,32 @@ local function SpellIcon(spellID)
   return select(3, GetSpellInfo(spellID))
 end
 
--- Seconds left on a spell's cooldown (0 when ready).
-local function SpellRemaining(spellID)
-  local start, duration
-  if C_Spell and C_Spell.GetSpellCooldown then
-    local info = C_Spell.GetSpellCooldown(spellID)
-    if info then
-      start, duration = info.startTime, info.duration
-    end
-  elseif GetSpellCooldown then
-    start, duration = GetSpellCooldown(spellID)
+-- Seconds left on a cooldown: 0 when it's ready, nil when the game hides it or doesn't say.
+local function Remaining(start, duration)
+  if IsSecret(start) or IsSecret(duration) or not start or not duration then
+    return nil
   end
-  if not start or not duration or duration <= GCD or start == 0 then
+  if duration <= GCD or start == 0 then
     return 0
   end
   return math.max(0, start + duration - GetTime())
 end
 
-local function ItemRemaining(itemID)
-  local start, duration = C_Container.GetItemCooldown(itemID)
-  if not start or not duration or duration <= GCD or start == 0 then
-    return 0
+local function SpellRemaining(spellID)
+  if C_Spell and C_Spell.GetSpellCooldown then
+    local info = C_Spell.GetSpellCooldown(spellID)
+    if not info then
+      return nil
+    end
+    return Remaining(info.startTime, info.duration)
+  elseif GetSpellCooldown then
+    return Remaining(GetSpellCooldown(spellID))
   end
-  return math.max(0, start + duration - GetTime())
+  return nil
+end
+
+local function ItemRemaining(itemID)
+  return Remaining(C_Container.GetItemCooldown(itemID))
 end
 
 -- Reading the logged-in character ---------------------------------------------------------------------
@@ -105,41 +116,55 @@ local function CharacterData()
 end
 
 function Cooldowns.Read()
-  if not PmailDB then
+  -- hidden right now: keep what's saved, and read again when combat ends (below)
+  if not PmailDB or CooldownsHidden() then
     return
   end
-  local list = {}
+  local saved = PmailDB.cooldowns and PmailDB.cooldowns[CharacterKey()]
+  local before = saved and saved.list or {}
+  local list, unknown = {}, false
   local now = time()
+
+  -- A cooldown that can't be read keeps the time saved for it. Never "Ready" by default: that would be a
+  -- wrong answer, and it would overwrite the right one.
+  local function Add(key, name, icon, remaining)
+    if remaining then
+      list[key] = { name = name, icon = icon, readyAt = now + remaining }
+    else
+      list[key] = before[key]
+      unknown = true
+    end
+  end
 
   -- transmutes: the first one known stands for all of them
   for _, spellID in ipairs(TRANSMUTES) do
     if Knows(spellID) then
-      list.transmute = { name = L["Transmute"], icon = SpellIcon(spellID), readyAt = now + SpellRemaining(spellID) }
+      Add("transmute", L["Transmute"], SpellIcon(spellID), SpellRemaining(spellID))
       break
     end
   end
 
   if Knows(MOONCLOTH) then
-    list.mooncloth = { name = SpellName(MOONCLOTH) or L["Mooncloth"], icon = SpellIcon(MOONCLOTH),
-      readyAt = now + SpellRemaining(MOONCLOTH) }
+    Add("mooncloth", SpellName(MOONCLOTH) or L["Mooncloth"], SpellIcon(MOONCLOTH), SpellRemaining(MOONCLOTH))
   end
 
   -- the Salt Shaker counts while it's in the bags (or on the character)
   local count = C_Item.GetItemCount and C_Item.GetItemCount(SALT_SHAKER) or (GetItemCount and GetItemCount(SALT_SHAKER)) or 0
   if count > 0 then
-    list.saltshaker = { name = C_Item.GetItemInfo(SALT_SHAKER) or L["Salt Shaker"],
-      icon = C_Item.GetItemIconByID and C_Item.GetItemIconByID(SALT_SHAKER) or 134400,
-      readyAt = now + ItemRemaining(SALT_SHAKER) }
+    Add("saltshaker", C_Item.GetItemInfo(SALT_SHAKER) or L["Salt Shaker"],
+      C_Item.GetItemIconByID and C_Item.GetItemIconByID(SALT_SHAKER) or 134400, ItemRemaining(SALT_SHAKER))
   end
 
   -- other cooldown recipes found in a profession window
   for spellID in pairs(PmailDB.cooldownRecipes or {}) do
     if spellID ~= MOONCLOTH and not transmuteSet[spellID] and Knows(spellID) then
-      list["recipe" .. spellID] = { name = SpellName(spellID) or ("#" .. spellID), icon = SpellIcon(spellID),
-        readyAt = now + SpellRemaining(spellID) }
+      Add("recipe" .. spellID, SpellName(spellID) or ("#" .. spellID), SpellIcon(spellID), SpellRemaining(spellID))
     end
   end
 
+  if next(list) == nil and unknown then
+    return -- nothing could be read: that isn't the same as having no cooldown crafts
+  end
   local data = CharacterData()
   data.list = list
   if next(list) == nil then
@@ -157,7 +182,7 @@ local function Discover()
   local found = false
   for _, recipeID in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
     local cooldown = C_TradeSkillUI.GetRecipeCooldown(recipeID)
-    if cooldown and cooldown > GCD then
+    if not IsSecret(cooldown) and cooldown and cooldown > GCD then
       PmailDB.cooldownRecipes = PmailDB.cooldownRecipes or {}
       if not PmailDB.cooldownRecipes[recipeID] and recipeID ~= MOONCLOTH and not transmuteSet[recipeID] then
         PmailDB.cooldownRecipes[recipeID] = true
@@ -217,6 +242,7 @@ events:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 events:RegisterEvent("BAG_UPDATE_COOLDOWN")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+events:RegisterEvent("PLAYER_REGEN_ENABLED") -- combat over: cooldowns can be read again
 events:RegisterEvent("PLAYER_LOGOUT")
 events:SetScript("OnEvent", function(_, event)
   if not PmailDB then

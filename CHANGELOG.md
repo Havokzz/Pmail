@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3
+
+- The Gold button now says "Gold only" and is coloured gold, so it's clear what it takes.
+- Fixed: a stream of Lua errors on characters that know Mooncloth or a transmute.
+
 ## 1.3.2
 
 - Tooltips for auction wins of more than one item show the average price per item.

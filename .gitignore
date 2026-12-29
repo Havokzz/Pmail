@@ -12,3 +12,6 @@
 
 # Logo concept sheet (tools/make_logo.py concepts)
 /media/concepts.png
+
+# Error reports from the game (may show character and account names)
+/bugreports/
