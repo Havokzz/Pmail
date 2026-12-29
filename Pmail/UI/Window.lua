@@ -110,7 +110,13 @@ local function Create()
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
   close:SetScript("OnClick", function()
-    HideUIPanel(MailFrame) -- closes the mailbox, which hides us
+    -- closes the mailbox, which hides us. In combat the game won't let an add-on hide its panels, but it
+    -- still lets one close the mailbox (and hides the panel itself).
+    if InCombatLockdown() and CloseMail then
+      CloseMail()
+    else
+      HideUIPanel(MailFrame)
+    end
   end)
 
   local blizzard = UI.Button(frame, L["Blizzard"], 64, 18)
