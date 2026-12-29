@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4
+
+- Fixed: the X now closes the mailbox during combat too.
+
 ## 1.3.3
 
 - The Gold button now says "Gold only" and is coloured gold, so it's clear what it takes.
