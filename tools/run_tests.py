@@ -6,11 +6,14 @@
 1. Every Lua file compiles.
 2. The cooldown tracker copes with hidden ("secret") values: Forever hides cooldowns at times, such as in
    combat, and comparing a hidden number is an error (2,005 of them in one player's session, 2026-12-29).
+3. The whole add-on in combat (test_combat.py): hidden values, blocked actions, logging in and out in a fight.
 """
 import pathlib
 import sys
 
 from lupa import lua51
+
+import test_combat
 
 ADDON = pathlib.Path(__file__).resolve().parent.parent / "Pmail"
 
@@ -139,5 +142,5 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         failures = cooldowns(pathlib.Path(sys.argv[1]))
     else:
-        failures = compile_all() + cooldowns(ADDON / "Cooldowns.lua")
+        failures = compile_all() + cooldowns(ADDON / "Cooldowns.lua") + test_combat.tests.run()
     sys.exit(1 if failures else 0)
