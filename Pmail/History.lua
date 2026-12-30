@@ -8,7 +8,11 @@ local L = MR.L
 -- whole time, so each entry is one short string rather than a table (about 60-90 bytes, against 400+ for
 -- a table of tables), and the list is kept to the last MAX_DAYS days and at most MAX_ENTRIES mails per
 -- character: about 80 KB at the very most. An entry is tab-separated:
---   time, kind, gold (copper), paid (copper, wins only), items ("14047:9,4338:3"), sender, subject
+--   time, kind, gold (copper), paid (copper, wins only), items ("14047:9,4338:3"), sender, subject, named
+-- named ("1-34-1") is where the subject has an item's name: first and last byte, and which of the items. It's
+-- worked out while the mail is still there, as the name in the item's link is complete ("of Defense", which goes
+-- in front in Chinese) and an item ID gives only the plain one. When the subject doesn't name an item, it's the
+-- first item's complete name instead ("=Scaled Leather Bracers of Defense"). Left out when the mail has no items.
 -- For auction house mail the sender is left out (it's always the auction house) and only the part of the
 -- subject after "Auction won: " and so on is kept; both are rebuilt when the entry is read. Item names
 -- aren't stored: they come from the item cache when shown.
@@ -79,21 +83,33 @@ local function Encode(entry)
   local subject, sender = entry.subject or "", entry.sender or ""
   local pattern = PATTERNS[entry.kind]
   local part = pattern and subject:match(pattern)
+  local from, to, named
   if part then
     subject, sender = part, ""
+  else
+    from, to, named = MR.Inbox.ItemInSubject({ kind = entry.kind, subject = subject, items = entry.items })
   end
-  local items = {}
+  local items, which, note = {}, nil, nil
   for _, item in ipairs(entry.items) do
     if item.itemID then
       items[#items + 1] = item.itemID .. ":" .. (item.count or 1)
+      if item == named then
+        which = #items
+      end
     end
   end
+  if which then
+    note = ("%d-%d-%d"):format(from, to, which)
+  elseif not part and entry.items[1] and entry.items[1].itemID and MR.Inbox.ItemName(entry.items[1]) then
+    note = "=" .. Clean(MR.Inbox.ItemName(entry.items[1]))
+  end
+  -- Clean swaps one byte for one, so the places stay right
   return table.concat({ time(), entry.kind, entry.money or 0, entry.spent or "", table.concat(items, ","),
-    Clean(sender), Clean(subject) }, SEP)
+    Clean(sender), Clean(subject), note }, SEP)
 end
 
 local function Decode(line)
-  local t, kind, money, spent, items, sender, subject = strsplit(SEP, line)
+  local t, kind, money, spent, items, sender, subject, named = strsplit(SEP, line)
   local entry = {
     t = tonumber(t) or 0, kind = kind or "other", money = tonumber(money) or 0, spent = tonumber(spent),
     items = {},
@@ -114,6 +130,13 @@ local function Decode(line)
   else
     entry.sender = sender ~= "" and sender or UNKNOWN
     entry.subject = subject or ""
+    local from, to, which = (named or ""):match("^(%d+)%-(%d+)%-(%d+)$")
+    local item = which and entry.items[tonumber(which)]
+    if item then
+      entry.named = { from = tonumber(from), to = tonumber(to), item = item }
+    elseif entry.items[1] then
+      entry.items[1].fullName = (named or ""):match("^=(.+)$")
+    end
   end
   return entry
 end
@@ -139,7 +162,8 @@ function History.Snapshot(index, kind)
   for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
     local name, itemID, _, count = GetInboxItem(index, slot)
     if name or itemID then
-      entry.items[#entry.items + 1] = { itemID = itemID, count = count or 1 }
+      entry.items[#entry.items + 1] = { itemID = itemID, count = count or 1, name = name,
+        link = GetInboxItemLink and GetInboxItemLink(index, slot) or nil }
     end
   end
   if kind == "won" then

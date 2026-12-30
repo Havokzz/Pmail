@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1
+
+- Fixed: in some languages, items with a suffix (like "of Defense") had only part of their name coloured in History.
+- If a mail's subject doesn't name the item in it, or names it in the sender's language, the item's name in your language is shown first.
+
 ## 1.4.0
 
 - Items in the mail list and in History have their name in their rarity colour.

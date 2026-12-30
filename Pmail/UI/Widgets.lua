@@ -203,10 +203,18 @@ function UI.QualityHex(quality)
   return c and ("|cff%02x%02x%02x"):format(c.r * 255, c.g * 255, c.b * 255) or nil
 end
 
--- A mail's (or History entry's) subject, with an attached item's name in its rarity colour.
+-- A mail's (or History entry's) subject, with an attached item's name in its rarity colour. The subject is plain
+-- text from the sender's side, so it may name the item in another language, or not at all ("for you"). Then the
+-- item's name goes in front of it.
 function UI.Subject(mail)
   local subject = mail.subject
   local from, to, item = MR.Inbox.ItemInSubject(mail)
+  local first = mail.items[1]
+  local name = not from and first and MR.Inbox.ItemName(first)
+  if name then
+    name = (UI.QualityHex(first.quality) or UI.Hex("text")) .. name .. "|r"
+    return subject ~= "" and (name .. "  " .. UI.Hex("muted") .. subject .. "|r") or name
+  end
   local hex = from and UI.QualityHex(item.quality)
   if not hex then
     return subject

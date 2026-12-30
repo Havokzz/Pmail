@@ -33,6 +33,10 @@ for _, entry in ipairs(KINDS) do
   end
 end
 
+-- a stack in an auction mail's subject: "Silk Cloth (20)", in the client's own form
+local STACK = "^" .. (AUCTION_MAIL_ITEM_STACK or "%s (%d)"):gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1")
+  :gsub("%%s", "(.+)"):gsub("%%d", "%%d+") .. "$"
+
 local AH_KINDS = { sale = true, won = true, outbid = true, expired = true, cancelled = true }
 
 function Inbox.IsAuctionKind(kind)
@@ -50,6 +54,11 @@ local function KindOf(subject, canReply)
   return canReply and "player" or "other"
 end
 
+-- An attached item's name in this client's language, with its random suffix when there's a link to read it from.
+function Inbox.ItemName(item)
+  return item.fullName or (item.link and item.link:match("%[(.-)%]")) or item.name
+end
+
 -- Where an attached item's name is in the subject of a mail (or a History entry): first and last letter, and
 -- the item. Nil when the subject doesn't name one.
 function Inbox.ItemInSubject(mail)
@@ -57,11 +66,14 @@ function Inbox.ItemInSubject(mail)
   if not first or subject == "" then
     return nil
   end
-  -- auction mail: whatever is in the item's place in the game's own text, without a stack's " (20)"
+  if mail.named then -- a History entry that saved the answer
+    return mail.named.from, mail.named.to, mail.named.item
+  end
+  -- auction mail: whatever is in the item's place in the game's own text, without a stack's count
   for _, entry in ipairs(KINDS) do
     if entry.kind == mail.kind and entry.pattern then
       local name = subject:match(entry.pattern)
-      name = name and (name:gsub(" %(%d+%)$", ""))
+      name = name and (name:match(STACK) or name)
       if name and name ~= "" then
         local from, to = subject:find(name, 1, true)
         return from, to, first
@@ -74,7 +86,8 @@ function Inbox.ItemInSubject(mail)
       if name ~= "" then
         local from, to = subject:find(name, 1, true)
         if from then
-          -- History has no link, so a random suffix isn't in its name
+          -- a History entry from 1.4.0 or older: no link, so a random suffix isn't in the name. English only
+          -- (Chinese puts it in front); those entries are gone after 30 days
           if not item.link and item.gear then
             to = select(2, subject:find("^ of [^%(]*[^%( ]", to + 1)) or to
           end

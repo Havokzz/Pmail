@@ -17,7 +17,7 @@ mails = {}
 function GetInboxNumItems() return #mails, #mails end
 function GetInboxHeaderInfo(i)
   local m = mails[i]
-  if m then return 1, 1, "Someone", m.subject, 0, 0, 30, #m, false, false, false, m.player == true, false end
+  if m then return 1, 1, "Someone", m.subject, 0, 0, 30 - i / 100, #m, false, false, false, m.player == true, false end
 end
 function GetInboxItem(i, slot)
   local item = mails[i] and mails[i][slot]
@@ -92,12 +92,36 @@ def several():
       { name = "Runecloth", quality = 4 } } }), "|cffa335edRunecloth|r (200)")""")
 
 
-@tests.case("nothing to colour: no item, a subject that doesn't name it, a rarity that isn't known")
+@tests.case("nothing to colour: no item, or a rarity that isn't known")
 def plain():
-    lua("""local a, b, c, d = Rows({ { subject = "hello", player = true },
-      { subject = "for you", player = true, { name = "Sword", quality = 2 } },
+    lua("""local a, b, c = Rows({ { subject = "hello", player = true },
       { subject = "Sword", player = true, { name = "Sword" } }, { subject = "Sword", player = true, { quality = -1 } } })
-      Is(a, "hello"); Is(b, "for you"); Is(c, "Sword"); Is(d, "Sword")""")
+      Is(a, "hello"); Is(b, "Sword"); Is(c, "Sword")""")
+
+
+UNNAMED = """
+  local GREY = ADDON.UI.Hex("muted")
+  local list = {
+    { subject = "for you", player = true, { name = "Scaled Leather Bracers",
+      link = "Scaled Leather Bracers of Defense", quality = 2 } },
+    { subject = "防御之缀鳞皮护腕", player = true, { name = "Scaled Leather Bracers",
+      link = "Scaled Leather Bracers of Defense", quality = 2 } },
+    { subject = "", player = true, { id = 14047, name = "Runecloth", link = "Runecloth", quality = 4 } } }
+  local a, b, c = show(list)
+  Is(a, "|cff1eff00Scaled Leather Bracers of Defense|r  " .. GREY .. "for you|r")
+  Is(b, "|cff1eff00Scaled Leather Bracers of Defense|r  " .. GREY .. "防御之缀鳞皮护腕|r")
+  Is(c, "|cffa335edRunecloth|r")
+"""
+
+
+@tests.case("a subject in another language, or none: the item's name in yours comes first")
+def unnamed():
+    lua("local show = Rows " + UNNAMED)
+
+
+@tests.case("the same in History, suffix included")
+def unnamed_history():
+    lua(HISTORY + RECORD + "local show = Record " + UNNAMED)
 
 
 @tests.case("a name with symbols in it")
@@ -124,7 +148,55 @@ def history():
       { 3, "won", 0, 300, "2000:1", "Auction House", "Auction won: Scaled Leather Bracers of the Bear" },
       { 4, "player", 0, "", "2000:1", "Someone", "for you" } })
       Is(gear, "|cff1eff00Scaled Leather Bracers of Defense|r"); Is(stack, "|cffa335edRunecloth|r (20)")
-      Is(won, "Auction won: |cff1eff00Scaled Leather Bracers of the Bear|r"); Is(plain, "for you")""")
+      Is(won, "Auction won: |cff1eff00Scaled Leather Bracers of the Bear|r")
+      -- saved by 1.4.0 or older: only the plain name is known
+      Is(plain, "|cff1eff00Scaled Leather Bracers|r  " .. ADDON.UI.Hex("muted") .. "for you|r")""")
+
+
+RECORD = """
+-- takes each mail into History, then shows it as a later session would: from the saved lines
+function Record(list)
+  mails = list; OpenMailbox()
+  for i, m in ipairs(mails) do
+    ADDON.History.Record(ADDON.History.Snapshot(i, m.kind or (m.player and "player" or "other")))
+  end
+  local lines = {}
+  for _, saved in pairs(PmailDB.history) do for i, line in ipairs(saved) do lines[i] = { line } end end
+  assert(#lines == #list, "saved " .. #lines)
+  return HistoryRows(lines)
+end
+"""
+
+# language -> its texts for a win and a stack (GlobalStrings, 1.60.1.71619), a bracer's plain and full name, a cloth
+LANGUAGES = {
+    "enUS": ("Auction won: %s", "%s (%d)", "Scaled Leather Bracers", "Scaled Leather Bracers of Defense", "Runecloth"),
+    "zhCN": ("竞拍获胜：%s", "%s (%d)", "缀鳞皮护腕", "防御之缀鳞皮护腕", "符文布"),
+    "zhTW": ("競拍獲勝：%s", "%s（%d）", "綴鱗皮護腕", "防禦之綴鱗皮護腕", "符文布"),
+    "deDE": ("Auktion gewonnen: %s", "%s (%d)", "Schuppenlederarmschienen", "Schuppenlederarmschienen der Verteidigung",
+             "Runenstoff"),
+    "ruRU": ("Вы выиграли торги: %s", "%s (%d)", "Наручи", "Наручи защиты", "Руническая ткань"),
+}
+for language, (won, stack, plain, full, cloth) in LANGUAGES.items():
+    @tests.case(f"{language}: the whole name, in the mail list and in History")
+    def in_language(won=won, stack=stack, plain=plain, full=full, cloth=cloth):
+        many = stack.replace("%s", cloth).replace("%d", "20")
+        green, purple = f"|cff1eff00{full}|r", many.replace(cloth, f"|cffa335ed{cloth}|r")
+        setup = f'AUCTION_WON_MAIL_SUBJECT, AUCTION_MAIL_ITEM_STACK = "{won}", "{stack}"'
+        game = Game("Pmail", TOC, absent=["PmailDB", "VendorSniperDB", "BugGrabber"], setup=ROWS + setup).start()
+        game.lua.execute(HISTORY + RECORD + f"""
+          local list = {{
+            {{ subject = "{full}", player = true, {{ name = "{plain}", link = "{full}", quality = 2 }} }},
+            {{ subject = "{won.replace('%s', full)}", kind = "won", {{ name = "{full}", link = "{full}", quality = 2 }} }},
+            {{ subject = "{won.replace('%s', many)}", kind = "won",
+              {{ id = 14047, name = "{cloth}", link = "{cloth}", count = 20, quality = 4 }} }},
+            {{ subject = "x: {many}", player = true, {{ id = 2589, name = "?", quality = 1 }},
+              {{ id = 14047, name = "{cloth}", link = "{cloth}", count = 20, quality = 4 }} }} }}
+          for name, show in pairs({{ list = Rows, history = Record }}) do
+            local a, b, c, d = show(list)
+            Is(a, "{green}"); Is(b, "{won.replace('%s', green)}"); Is(c, "{won.replace('%s', purple)}")
+            Is(d, "x: {purple}")
+          end""")
+        assert not game.errors(), "\n".join(game.errors())
 
 
 @tests.case("History: an item the game hasn't loaded yet stays plain")
