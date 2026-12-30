@@ -91,7 +91,8 @@ local function CreateRow(row)
       UI.AddPaid(entry.spent, entry.items)
     end
     for _, item in ipairs(single and {} or entry.items or {}) do
-      GameTooltip:AddLine(("%s x%d"):format(item.name or ("item " .. tostring(item.itemID)), item.count or 1), 1, 1, 1)
+      GameTooltip:AddLine(("%s x%d"):format(item.name or ("item " .. tostring(item.itemID)), item.count or 1),
+        UI.TooltipQuality(item.quality))
     end
     GameTooltip:Show()
     MR.CollectTab.ShowBadge(entry.kind, single)
@@ -106,7 +107,7 @@ local function InitRow(row, entry)
   local first = entry.items and entry.items[1]
   row.icon:SetTexture(first and ItemIcon(first.itemID) or ((entry.money or 0) > 0 and COIN_ICON) or 134400)
   row.count:SetText(first and (first.count or 1) > 1 and first.count or "")
-  row.subject:SetText(entry.subject ~= "" and entry.subject or tostring(entry.sender))
+  row.subject:SetText(entry.subject ~= "" and UI.Subject(entry) or tostring(entry.sender))
   row.subject:SetTextColor(unpack(T.text))
   row.when:SetText(("%s  %s"):format(date(L["%d %b %H:%M"], entry.t), tostring(entry.sender)))
   row.when:SetTextColor(unpack(T.muted))

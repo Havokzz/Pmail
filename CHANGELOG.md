@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Items in the mail list and in History have their name in their rarity colour.
+
 ## 1.3.4
 
 - Fixed: the X now closes the mailbox during combat too.

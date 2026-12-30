@@ -179,12 +179,7 @@ local function CreateRow(row)
       UI.AddPaid(mail.spent, mail.items)
     end
     for _, item in ipairs(single and {} or mail.items) do
-      local color = item.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[item.quality]
-      local r, g, b = 1, 1, 1
-      if color then
-        r, g, b = color.r, color.g, color.b
-      end
-      GameTooltip:AddLine(("%s x%d"):format(item.name or "?", item.count), r, g, b)
+      GameTooltip:AddLine(("%s x%d"):format(item.name or "?", item.count), UI.TooltipQuality(item.quality))
     end
     if mail.flip then
       GameTooltip:AddLine(L["Bought by Profiteer to sell to a vendor"], 0.3, 1, 0.3)
@@ -220,7 +215,7 @@ local function InitRow(row, mail)
     sender = sender .. " " .. UI.Hex("good") .. L["(flip)"] .. "|r"
   end
   row.sender:SetText(sender)
-  row.subject:SetText(mail.subject)
+  row.subject:SetText(UI.Subject(mail))
 
   local value = ""
   if mail.cod > 0 then

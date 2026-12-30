@@ -100,11 +100,12 @@ local function Decode(line)
   }
   for itemID, count in (items or ""):gmatch("(%d+):(%d+)") do
     itemID = tonumber(itemID)
-    local name = C_Item.GetItemInfo(itemID)
+    local name, _, quality, _, _, _, _, _, equipLoc = C_Item.GetItemInfo(itemID)
     if not name and C_Item.RequestLoadItemDataByID then
       C_Item.RequestLoadItemDataByID(itemID)
     end
-    entry.items[#entry.items + 1] = { itemID = itemID, count = tonumber(count), name = name }
+    entry.items[#entry.items + 1] = { itemID = itemID, count = tonumber(count), name = name,
+      quality = quality, gear = equipLoc ~= nil and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" }
   end
   local template = TEMPLATES[kind]
   if (sender or "") == "" and template then

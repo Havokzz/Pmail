@@ -109,6 +109,13 @@ MR.Themes.light = Palette({
   sourceGuild = { 0.12, 0.48, 0.16 },
   sourceFriend = { 0.66, 0.42, 0 },
 
+  -- item rarity, Poor (0) to Legendary (5), darkened from the game's colours to read on parchment. The dark
+  -- theme has none of its own: it uses the game's.
+  quality = {
+    [0] = { 0.42, 0.4, 0.38 }, [1] = { 0.13, 0.11, 0.09 }, [2] = { 0.06, 0.45, 0.06 },
+    [3] = { 0, 0.32, 0.72 }, [4] = { 0.5, 0.13, 0.76 }, [5] = { 0.68, 0.32, 0 },
+  },
+
   coinGold = { 0.72, 0.53, 0.04 },
   coinSilver = { 0.48, 0.48, 0.52 },
   coinCopper = { 0.69, 0.38, 0.16 },
@@ -184,6 +191,37 @@ UI.SetTheme("dark") -- until the saved setting is read
 function UI.Hex(key)
   local c = T[key] or T.text
   return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
+end
+
+-- The same for an item's rarity. Nil when it isn't known.
+function UI.QualityHex(quality)
+  local c = quality and T.quality and T.quality[quality]
+  if c then
+    return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
+  end
+  c = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+  return c and ("|cff%02x%02x%02x"):format(c.r * 255, c.g * 255, c.b * 255) or nil
+end
+
+-- A mail's (or History entry's) subject, with an attached item's name in its rarity colour.
+function UI.Subject(mail)
+  local subject = mail.subject
+  local from, to, item = MR.Inbox.ItemInSubject(mail)
+  local hex = from and UI.QualityHex(item.quality)
+  if not hex then
+    return subject
+  end
+  return subject:sub(1, from - 1) .. hex .. subject:sub(from, to) .. "|r" .. subject:sub(to + 1)
+end
+
+-- Red, green and blue for an item listed in a tooltip, which stays dark in both themes. White when its rarity
+-- isn't known.
+function UI.TooltipQuality(quality)
+  local c = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+  if c then
+    return c.r, c.g, c.b
+  end
+  return 1, 1, 1
 end
 
 -- Money in or out of a mail: gold received in green, what you paid as a red "-" amount.

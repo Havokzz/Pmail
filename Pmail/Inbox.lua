@@ -50,6 +50,41 @@ local function KindOf(subject, canReply)
   return canReply and "player" or "other"
 end
 
+-- Where an attached item's name is in the subject of a mail (or a History entry): first and last letter, and
+-- the item. Nil when the subject doesn't name one.
+function Inbox.ItemInSubject(mail)
+  local subject, first = mail.subject, mail.items[1]
+  if not first or subject == "" then
+    return nil
+  end
+  -- auction mail: whatever is in the item's place in the game's own text, without a stack's " (20)"
+  for _, entry in ipairs(KINDS) do
+    if entry.kind == mail.kind and entry.pattern then
+      local name = subject:match(entry.pattern)
+      name = name and (name:gsub(" %(%d+%)$", ""))
+      if name and name ~= "" then
+        local from, to = subject:find(name, 1, true)
+        return from, to, first
+      end
+    end
+  end
+  -- other mail: the name in the item's link comes first, as it has a random suffix ("of Defense")
+  for _, item in ipairs(mail.items) do
+    for _, name in ipairs({ item.link and item.link:match("%[(.-)%]") or "", item.name or "" }) do
+      if name ~= "" then
+        local from, to = subject:find(name, 1, true)
+        if from then
+          -- History has no link, so a random suffix isn't in its name
+          if not item.link and item.gear then
+            to = select(2, subject:find("^ of [^%(]*[^%( ]", to + 1)) or to
+          end
+          return from, to, item
+        end
+      end
+    end
+  end
+end
+
 -- Profiteer's "to sell" marks for this character: { [itemID] = units still to sell }, or nil.
 local function ProfiteerFlips()
   local db = type(VendorSniperDB) == "table" and VendorSniperDB
