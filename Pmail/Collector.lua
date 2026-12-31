@@ -40,6 +40,11 @@ end
 local running = false
 local goldOnly = false -- the Gold button: take gold, leave every item in the mail
 local target           -- when set, only this mail is emptied: { sender, subject, daysLeft }
+-- When set, only the mails from the top of the list down to one of them are emptied (Shift+click):
+-- [MailKey] = how many mails with that sender and subject are still to be emptied. The list shifts under us as
+-- emptied mails go and more arrive from the server, so a row number wouldn't hold. The list is newest first, so
+-- the first that many of each are the right ones, also among identical mails that go on below the line.
+local upTo
 local failed = {}      -- [itemID] = true: the game refused it; cleared when the bags change
 local waitBags = nil   -- GetTime() deadline while waiting for the bags after taking an item
 local pending = nil    -- what was just asked for: { money = n, kind = k } or { itemID, count, kind }
@@ -156,6 +161,24 @@ local function Fits(room, itemID, count)
   return room.reagentFree > 0 and IsReagent(itemID)
 end
 
+-- What a mail is known by. Identical auction mails share one.
+local function MailKey(sender, subject)
+  return tostring(sender) .. "|" .. tostring(subject)
+end
+
+-- Whether a run may take from this mail at all: never C.O.D. or GM mail, and only auction house mail with that box
+-- ticked. Second: the mail's kind, when it's known.
+local function Wanted(index, ahOnly)
+  local _, _, _, subject, _, cod, _, _, _, _, _, canReply, isGM = GetInboxHeaderInfo(index)
+  local mail = MR.Inbox.mails[index]
+  local kind = mail and mail.subject == subject and mail.kind or nil
+  local wanted = not isGM and (cod or 0) == 0
+  if wanted and ahOnly then
+    wanted = kind and MR.Inbox.IsAuctionKind(kind) or (not kind and not canReply)
+  end
+  return wanted, kind
+end
+
 -- Start / stop -------------------------------------------------------------------------------------------
 
 local ticker = CreateFrame("Frame")
@@ -169,7 +192,7 @@ function Collector.Stop(reason)
   if not running then
     return
   end
-  running, target, pending, waitBags, awaiting = false, nil, nil, nil, nil
+  running, target, upTo, pending, waitBags, awaiting = false, nil, nil, nil, nil, nil
   ticker:Hide()
   local s = Collector.session
   local stuck = 0
@@ -198,14 +221,14 @@ function Collector.Stop(reason)
   MR.Fire("COLLECT_STOPPED", reason)
 end
 
-local function Begin(mailTarget, onlyGold)
+local function Begin(mailTarget, onlyGold, range)
   if not MR.mailOpen then
     return
   end
   if running then
     Collector.Stop("stopped")
   end
-  running, target, pending, waitBags, awaiting = true, mailTarget, nil, nil, nil
+  running, target, upTo, pending, waitBags, awaiting = true, mailTarget, range, nil, nil, nil
   goldOnly = onlyGold == true
   wipe(failed)
   wipe(tries)
@@ -215,7 +238,8 @@ local function Begin(mailTarget, onlyGold)
   local numItems, totalItems = GetInboxNumItems()
   local room = BagRoom()
   MR.Log("collect", "start%s: inbox %s/%s, free slots %d, ahOnly %s", mailTarget and (" (one mail from " ..
-    tostring(mailTarget.sender) .. ": " .. tostring(mailTarget.subject) .. ")") or "", tostring(numItems),
+    tostring(mailTarget.sender) .. ": " .. tostring(mailTarget.subject) .. ")") or range and " (down to one mail)"
+    or "", tostring(numItems),
     tostring(totalItems), room.free, tostring(MR.Setting("ahOnly")))
   nextStep = 0
   SetStatus(L["Collecting..."])
@@ -234,6 +258,23 @@ function Collector.TakeMail(index)
   if mail then
     Begin({ sender = mail.sender, subject = mail.subject, daysLeft = mail.daysLeft })
   end
+end
+
+-- Everything from the top of the list down to and including this mail (Shift+clicking it). Keeps to the "AH mail
+-- only" box, as Open All does.
+function Collector.TakeUpTo(index)
+  if not (MR.mailOpen and MR.Inbox.mails[index]) then
+    return
+  end
+  local range, ahOnly = {}, MR.Setting("ahOnly")
+  for i = 1, math.min(index, GetInboxNumItems() or 0) do
+    local _, _, sender, subject, money, _, _, itemCount = GetInboxHeaderInfo(i)
+    if ((money or 0) > 0 or (itemCount or 0) > 0) and Wanted(i, ahOnly) then
+      local key = MailKey(sender, subject)
+      range[key] = (range[key] or 0) + 1
+    end
+  end
+  Begin(nil, false, range)
 end
 
 -- One step ----------------------------------------------------------------------------------------------
@@ -273,21 +314,24 @@ local function TakeNext()
   local foundTarget = false
   local emptyMail -- the first emptied auction mail seen in this pass
   local skipList = {}
+  local seen = {} -- [MailKey] = mails with something in them so far this pass, for a run down to one mail
   skipped = 0
 
   for index = 1, numItems do
     if MatchesTarget(index) then
       foundTarget = true
-      local _, _, _, subject, money, cod, _, itemCount, _, _, _, canReply, isGM = GetInboxHeaderInfo(index)
-      local mail = MR.Inbox.mails[index]
-      local kind = mail and mail.subject == subject and mail.kind or nil
-      local wanted = not isGM and (cod or 0) == 0
-      if wanted and ahOnly then
-        wanted = kind and MR.Inbox.IsAuctionKind(kind) or (not kind and not canReply)
+      local _, _, sender, subject, money, cod, _, itemCount, _, _, _, canReply, isGM = GetInboxHeaderInfo(index)
+      local wanted, kind = Wanted(index, ahOnly)
+      local mailKey = MailKey(sender, subject)
+      if wanted and upTo then
+        if (money or 0) > 0 or (itemCount or 0) > 0 then
+          seen[mailKey] = (seen[mailKey] or 0) + 1
+          wanted = seen[mailKey] <= (upTo[mailKey] or 0)
+        else
+          wanted = upTo[mailKey] ~= nil -- one we emptied: it may be deleted
+        end
       end
       if wanted then
-        local _, _, sender = GetInboxHeaderInfo(index)
-        local mailKey = tostring(sender) .. "|" .. tostring(subject)
         if (money or 0) > 0 then
           local key = mailKey .. "|money|" .. money
           if givenUp[key] then
@@ -299,7 +343,8 @@ local function TakeNext()
               MR.Log("collect", "gave up on %d copper from %s (%d tries)", money, mailKey, MAX_TRIES)
               skipped = skipped + 1
             else
-              pending = { money = money, kind = MoneyKind(kind), sender = sender, subject = subject, key = key }
+              pending = { money = money, kind = MoneyKind(kind), sender = sender, subject = subject, key = key,
+                last = (itemCount or 0) == 0 and mailKey }
               pending.before = StillThere(pending)
               pending.record = MR.History.Snapshot(index, kind)
               MR.Log("collect", "take money: mail %d (%s), %d copper, try %d", index, mailKey, money, tries[key])
@@ -327,7 +372,7 @@ local function TakeNext()
                   skipped = skipped + 1
                 else
                   pending = { itemID = itemID, count = count or 1, kind = ItemKind(kind), sender = sender,
-                    subject = subject, slot = slot, key = key }
+                    subject = subject, slot = slot, key = key, last = (money or 0) == 0 and itemCount == 1 and mailKey }
                   pending.before = StillThere(pending)
                   pending.record = MR.History.Snapshot(index, kind)
                   -- for the timing log: how many are in the bags before, to see when this take lands there
@@ -388,6 +433,10 @@ local function TakeNext()
   end
   if skipped > 0 then
     Collector.Stop("full")
+    return false
+  end
+  if upTo then
+    Collector.Stop("done")
     return false
   end
 
@@ -456,6 +505,12 @@ ticker:SetScript("OnUpdate", function()
       lastActivity = now -- waiting for the game's answer
       return
     end
+    if pending and pending.success then
+      -- The game said yes, but the mail list holds as many like it as before: another just like it arrived in the
+      -- same moment (more of the same auction, with over 50 mails waiting).
+      Confirmed()
+      return
+    end
     MR.Log("collect", "no answer to the last request after %ds", CONFIRM_WAIT)
     awaiting, pending = nil, nil
   end
@@ -482,6 +537,9 @@ function Confirmed()
   if p.delete then
     MR.Log("collect", "deleted empty mail: %s", tostring(p.subject))
     return -- nothing to count
+  end
+  if upTo and p.last and upTo[p.last] then -- that emptied the mail: one fewer to go
+    upTo[p.last] = math.max(0, upTo[p.last] - 1)
   end
   local s = Collector.session
   MR.Log("collect", "taken: %s", p.money and (p.money .. " copper") or (tostring(p.itemID) .. " x" .. p.count))
@@ -534,6 +592,7 @@ end)
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("MAIL_FAILED")
+events:RegisterEvent("MAIL_SUCCESS")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("UI_ERROR_MESSAGE")
 events:SetScript("OnEvent", function(_, event, itemID, message)
@@ -542,6 +601,10 @@ events:SetScript("OnEvent", function(_, event, itemID, message)
     if running and type(message) == "string" then
       lastError = message
       MR.Log("collect", "game error: %s", message)
+    end
+  elseif event == "MAIL_SUCCESS" then
+    if awaiting and pending then
+      pending.success = true
     end
   elseif event == "BAG_UPDATE_DELAYED" then
     waitBags = nil

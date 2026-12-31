@@ -2,7 +2,7 @@ local _, MR = ...
 local L = MR.L
 
 -- The Collect tab: the totals waiting in the mail, Open All / Stop, and the list of mail.
--- Clicking a mail takes everything in it that fits.
+-- Clicking a mail takes everything in it that fits. Shift+clicking one takes every mail from the top down to it.
 
 MR.CollectTab = {}
 local CollectTab = MR.CollectTab
@@ -149,6 +149,10 @@ local function CreateRow(row)
     if not mail then
       return
     end
+    if IsShiftKeyDown() then
+      MR.Collector.TakeUpTo(mail.index)
+      return
+    end
     if mail.isGM or mail.cod > 0 then
       MR.Print(L["C.O.D. and GM mail has to be opened in the game's mailbox (the Blizzard button)."])
       return
@@ -191,6 +195,11 @@ local function CreateRow(row)
     else
       GameTooltip:AddLine(L["Click to take everything in this mail."], 0.6, 0.6, 0.6)
     end
+    local upTo = L["Shift+click to take all mail from the top down to this one."]
+    if MR.Setting("ahOnly") then
+      upTo = L["Shift+click to take all auction house mail from the top down to here."]
+    end
+    GameTooltip:AddLine(upTo, 0.6, 0.6, 0.6)
     GameTooltip:Show()
     ShowBadge(mail.kind, single)
   end)

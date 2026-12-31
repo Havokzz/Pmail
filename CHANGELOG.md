@@ -1,7 +1,8 @@
 # Changelog
 
-## 1.4.1
+## 1.5.0
 
+- Shift+click a mail to take everything from the top of the list down to it.
 - Fixed: in some languages, items with a suffix (like "of Defense") had only part of their name coloured in History.
 - If a mail's subject doesn't name the item in it, or names it in the sender's language, the item's name in your language is shown first.
 

@@ -10,6 +10,7 @@ A simple, good-looking mailbox for WoW Forever. Pmail opens in place of the game
 
 - **Open All that doesn't give up early.** Other mailboxes stop the moment your bags have no empty slot. Pmail checks each attachment: if your stacks of that item still have room, it keeps taking it. Snipe 40 stacks of cloth and it tops up your cloth stacks until they're full, takes every bit of gold, and only leaves behind what really doesn't fit.
 - **Gold only** collects just the gold (sales, outbid refunds, gold from players) and leaves every item in the mail.
+- **Shift+click a mail** to take everything from the top of the list down to it, and leave the rest.
 - **Stop** halts it any time.
 - **AH mail only** skips letters from players.
 - When the game lists 50 mails and more are waiting, Pmail fetches the rest as soon as the game allows.

@@ -7,13 +7,15 @@
 2. The cooldown tracker copes with hidden ("secret") values: Forever hides cooldowns at times, such as in
    combat, and comparing a hidden number is an error (2,005 of them in one player's session, 2026-12-29).
 3. The mail list (test_mail_list.py): items named in their rarity colour.
-4. The whole add-on in combat (test_combat.py): hidden values, blocked actions, logging in and out in a fight.
+4. Taking mail (test_collect.py): all of it, one mail, and down to a chosen one.
+5. The whole add-on in combat (test_combat.py): hidden values, blocked actions, logging in and out in a fight.
 """
 import pathlib
 import sys
 
 from lupa import lua51
 
+import test_collect
 import test_combat
 import test_mail_list
 
@@ -144,5 +146,5 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         failures = cooldowns(pathlib.Path(sys.argv[1]))
     else:
-        failures = compile_all() + cooldowns(ADDON / "Cooldowns.lua") + test_mail_list.tests.run() + test_combat.tests.run()
+        failures = compile_all() + cooldowns(ADDON / "Cooldowns.lua") + test_collect.tests.run() + test_mail_list.tests.run() + test_combat.tests.run()
     sys.exit(1 if failures else 0)

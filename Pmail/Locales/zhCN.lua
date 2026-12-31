@@ -60,6 +60,8 @@ L["Bought by Profiteer to sell to a vendor"] = "由 Profiteer 买入，准备卖
 L["C.O.D. %s: open it in the game's mailbox."] = "付款取信 %s：请在游戏自带的邮箱中打开。"
 L["C.O.D. and GM mail has to be opened in the game's mailbox (the Blizzard button)."] = "付款取信邮件和 GM 邮件需要在游戏自带的邮箱中打开（点“暴雪邮箱”按钮）。"
 L["Click to take everything in this mail."] = "点击收取这封邮件的全部内容。"
+L["Shift+click to take all mail from the top down to this one."] = "Shift+点击 收取从最上面到这封为止的所有邮件。"
+L["Shift+click to take all auction house mail from the top down to here."] = "Shift+点击 收取从最上面到这里为止的所有拍卖行邮件。"
 
 -- Kind badges on mail tooltips
 L["SOLD"] = "售出"
