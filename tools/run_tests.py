@@ -8,7 +8,8 @@
    combat, and comparing a hidden number is an error (2,005 of them in one player's session, 2026-12-29).
 3. The mail list (test_mail_list.py): items named in their rarity colour.
 4. Taking mail (test_collect.py): all of it, one mail, and down to a chosen one.
-5. The whole add-on in combat (test_combat.py): hidden values, blocked actions, logging in and out in a fight.
+5. Sending mail (test_send.py): answered, refused, or never answered.
+6. The whole add-on in combat (test_combat.py): hidden values, blocked actions, logging in and out in a fight.
 """
 import pathlib
 import sys
@@ -18,6 +19,7 @@ from lupa import lua51
 import test_collect
 import test_combat
 import test_mail_list
+import test_send
 
 ADDON = pathlib.Path(__file__).resolve().parent.parent / "Pmail"
 
@@ -105,6 +107,19 @@ CASES = {
         itemCount, itemCooldown = 1, { 1000, 259200 }; MR.Cooldowns.Read()
         local at = List().saltshaker.readyAt; assert(at == epoch + 259200)
         hidden, saysHidden = true, false; MR.Cooldowns.Read(); assert(List().saltshaker.readyAt == at)""",
+    "Mooncloth has the item's icon, also where the spell's was saved": """
+        C_Item.GetItemIconByID = function(id) return id == 14342 and 132895 or 1 end
+        known[18560] = true; cooldown[18560] = { 1000, 345600 }; MR.Cooldowns.Read()
+        assert(List().mooncloth.icon == 132895)
+        PmailDB.cooldowns["An-Alt"] = { name = "An Alt", list = { mooncloth = { name = "Mooncloth", icon = 132149 } } }
+        for _, c in ipairs(MR.Cooldowns.Characters()) do assert(c.cooldowns[1].icon == 132895, c.name) end""",
+    "Legionite and Arcanite are one transmute": """
+        known[17187], known[1317279] = true, true; cooldown[17187] = { 1000, 169200 }; cooldown[1317279] = { 1000, 169200 }
+        PmailDB.cooldownRecipes = { [1317279] = true }; MR.Cooldowns.Read()
+        assert(List().transmute and not List().recipe1317279)
+        PmailDB.cooldowns["An-Alt"] = { name = "An Alt", list = { transmute = { name = "Transmute" },
+          recipe1317279 = { name = "Transmute: Legionite" }, recipe5 = { name = "Other" } } }
+        for _, c in ipairs(MR.Cooldowns.Characters()) do assert(#c.cooldowns == (c.name == "An Alt" and 2 or 1), #c.cooldowns) end""",
     "ready, global cooldown and no crafts": """
         known[18560] = true; MR.Cooldowns.Read(); assert(List().mooncloth.readyAt == epoch)
         cooldown[18560] = { 1000, 1.5 }; MR.Cooldowns.Read(); assert(List().mooncloth.readyAt == epoch)
@@ -146,5 +161,5 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         failures = cooldowns(pathlib.Path(sys.argv[1]))
     else:
-        failures = compile_all() + cooldowns(ADDON / "Cooldowns.lua") + test_collect.tests.run() + test_mail_list.tests.run() + test_combat.tests.run()
+        failures = compile_all() + cooldowns(ADDON / "Cooldowns.lua") + test_collect.tests.run() + test_mail_list.tests.run() + test_send.tests.run() + test_combat.tests.run()
     sys.exit(1 if failures else 0)

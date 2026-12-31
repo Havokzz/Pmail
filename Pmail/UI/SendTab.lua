@@ -597,6 +597,73 @@ end
 
 local lastRecipient, lastCOD
 
+-- Waiting for the game ------------------------------------------------------------------------------------
+-- A send is normally answered in 1 to 2 seconds (MAIL_SEND_SUCCESS or MAIL_FAILED). Sometimes no answer comes
+-- (a player's Send button stayed off, 2027-01-01), so there's a limit, and the button comes back.
+
+local ANSWER_WAIT = 10 -- longest wait for the answer
+local BUSY_WAIT = 5    -- longest wait for the mailbox to finish what it's doing before sending
+
+local sending          -- { name, subject, body, sendBy, giveUp, confirm } from pressing Send until it's settled
+local lastError        -- the game's last error text meanwhile
+
+local waiter = CreateFrame("Frame")
+waiter:Hide()
+
+local function MailboxBusy()
+  return C_Mail and C_Mail.IsCommandPending and C_Mail.IsCommandPending() or false
+end
+
+-- The game's own confirmation box (sending to a stranger) is on the same layer as our window and could come up
+-- under it, so the window steps back while it's asking.
+local function StepBack(back)
+  local window = MR.Window and MR.Window.frame
+  if window then
+    window:SetFrameStrata(back and "MEDIUM" or "DIALOG")
+  end
+end
+
+local function Settled()
+  if sending and sending.confirm then
+    StepBack(false)
+  end
+  sending = nil
+  waiter:Hide()
+  sendButton:Enable()
+end
+
+function SendTab.IsSending()
+  return sending ~= nil
+end
+
+local function Submit()
+  sending.giveUp = GetTime() + ANSWER_WAIT
+  SendMail(sending.name, sending.subject, sending.body)
+end
+
+waiter:SetScript("OnUpdate", function()
+  local now = GetTime()
+  if not sending then
+    waiter:Hide()
+  elseif not sending.giveUp then
+    if not MailboxBusy() or now >= sending.sendBy then
+      MR.Log("send", "mailbox %s, sending now", MailboxBusy() and "still busy" or "free again")
+      Submit()
+    end
+  elseif now >= sending.giveUp then
+    MR.Log("send", "no answer to %s after %ds: mailbox busy %s, asked to confirm %s, %d attachments still here%s",
+      sending.name, ANSWER_WAIT, tostring(MailboxBusy()), tostring(sending.confirm == true), UpdateSlots(),
+      lastError and (", last error: " .. lastError) or "")
+    -- lastRecipient stays: an answer that comes after all is still handled
+    if sending.confirm then
+      SetStatus(L["Confirm the mail in the game's own window, or press Send again."], true)
+    else
+      SetStatus(L["The game didn't answer. If your items and gold are still here, press Send again."], true)
+    end
+    Settled()
+  end
+end)
+
 local function SetCOD(value)
   cod = value
   codButtons[1]:SetSelected(not cod)
@@ -669,7 +736,14 @@ local function Send()
     money, subject)
   sendButton:Disable()
   SetStatus(L["Sending..."])
-  SendMail(name, subject, bodyBox:GetText() or "")
+  lastError = nil
+  sending = { name = name, subject = subject, body = bodyBox:GetText() or "", sendBy = GetTime() + BUSY_WAIT }
+  if MailboxBusy() then
+    MR.Log("send", "the mailbox is busy, waiting")
+  else
+    Submit()
+  end
+  waiter:Show()
 end
 
 -- Build ------------------------------------------------------------------------------------------------
@@ -845,11 +919,26 @@ function SendTab.Build(page)
   events:RegisterEvent("MAIL_SEND_INFO_UPDATE")
   events:RegisterEvent("MAIL_SEND_SUCCESS")
   events:RegisterEvent("MAIL_FAILED")
-  events:SetScript("OnEvent", function(_, event)
+  events:RegisterEvent("UI_ERROR_MESSAGE")
+  pcall(events.RegisterEvent, events, "SECURE_TRANSFER_CONFIRM_SEND_MAIL")
+  events:SetScript("OnEvent", function(_, event, _, message)
     if event == "MAIL_SEND_INFO_UPDATE" then
       UpdateSlots()
+    elseif event == "UI_ERROR_MESSAGE" then
+      if sending and type(message) == "string" then
+        lastError = message
+        MR.Log("send", "game error: %s", message)
+      end
+    elseif event == "SECURE_TRANSFER_CONFIRM_SEND_MAIL" then
+      if sending then
+        MR.Log("send", "the game asks to confirm")
+        sending.confirm = true
+        sending.giveUp = GetTime() + ANSWER_WAIT * 3 -- its Accept button only works after 3 seconds
+        StepBack(true)
+        SetStatus(L["Confirm it in the game's own window."])
+      end
     elseif event == "MAIL_SEND_SUCCESS" then
-      sendButton:Enable()
+      Settled()
       if lastRecipient then
         MR.Contacts.Remember(lastRecipient)
         MR.Log("send", "sent to %s", lastRecipient)
@@ -862,11 +951,11 @@ function SendTab.Build(page)
       end
       Clear()
       UpdateSlots()
-    elseif event == "MAIL_FAILED" then
-      sendButton:Enable()
+    elseif event == "MAIL_FAILED" and (sending == nil or sending.giveUp) then -- (not one from before ours went out)
+      Settled()
       if lastRecipient then
         MR.Log("send", "failed to %s", lastRecipient)
-        SetStatus(L["The mail wasn't sent."], true)
+        SetStatus(L["The mail wasn't sent."] .. (lastError and (" " .. lastError) or ""), true)
         lastRecipient = nil
       end
     end
@@ -874,8 +963,10 @@ function SendTab.Build(page)
 
   page:SetScript("OnShow", function()
     UpdateSlots()
-    SetStatus("")
-    sendButton:Enable()
+    if not sending then
+      SetStatus("")
+      sendButton:Enable()
+    end
   end)
   page:SetScript("OnHide", function()
     HideSuggest()
@@ -885,6 +976,8 @@ end
 
 MR.On("MAIL_CLOSED", function()
   if toBox then
+    Settled()
+    lastRecipient = nil
     toBox:SetText("")
     Clear()
     SetCOD(false) -- back to sending gold, so a C.O.D. is never left on by accident

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1
+
+- Fixed: sending could stay on "Sending..." when the game didn't answer. The Send button now comes back after 10 seconds.
+- Fixed: Mooncloth had the wrong icon in the cooldowns panel.
+- Fixed: Transmute: Legionite was listed as a second transmute, though they share one cooldown.
+
 ## 1.5.0
 
 - Shift+click a mail to take everything from the top of the list down to it.

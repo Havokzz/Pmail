@@ -475,7 +475,7 @@ ticker:SetScript("OnUpdate", function()
     return
   end
   local now = GetTime()
-  if now < nextStep then
+  if now < nextStep or MR.SendTab.IsSending() then -- (one thing at a time: a mail on its way out goes first)
     lastActivity = now -- waiting on purpose (the server's refresh timer)
     return
   end

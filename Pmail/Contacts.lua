@@ -95,7 +95,10 @@ local function ReadRoster()
     end
   end
   PmailDB.guilds[key] = members
-  MR.Log("contacts", "guild roster read: %d members", count)
+  if count ~= Contacts.logged then -- it's read every few seconds: only a change is worth a line
+    Contacts.logged = count
+    MR.Log("contacts", "guild roster read: %d members", count)
+  end
   Contacts.online = {}
   for i = 1, count do
     local fullName, _, _, _, _, _, _, _, online = GetGuildRosterInfo(i)

@@ -15,15 +15,18 @@ local L = MR.L
 MR.Cooldowns = {}
 local Cooldowns = MR.Cooldowns
 
--- Every transmute shares one cooldown, so they're one line: "Transmute".
+-- Every transmute shares one cooldown (spell category 310), so they're one line: "Transmute". The first one a
+-- character knows is the one that's read.
 local TRANSMUTES = {
   17187, -- Arcanite (Arcane Crystal + Thorium Bar)
-  11479, -- Iron to Gold
-  11480, -- Mithril to Truesilver
+  1317279, -- Legionite (new in Forever)
   17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, -- the elemental transmutes
+  1289305, -- Red Power Crystal to Blue Power Crystal (new in Forever)
   25146, -- Elemental Fire
+  11479, 11480, -- Iron to Gold, Mithril to Truesilver: an hour each of their own, so only without any of the above
 }
 local MOONCLOTH = 18560
+local MOONCLOTH_ITEM = 14342
 local SALT_SHAKER = 15846 -- an item: its use makes Refined Deeprock Salt
 
 local GCD = 1.6 -- shorter than this is the global cooldown, not a craft's
@@ -73,6 +76,11 @@ local function SpellIcon(spellID)
     return C_Spell.GetSpellTexture(spellID)
   end
   return select(3, GetSpellInfo(spellID))
+end
+
+-- Mooncloth's own icon, as the profession window shows it. The spell's is a net (Ability_Ensnare).
+local function MoonclothIcon()
+  return C_Item.GetItemIconByID and C_Item.GetItemIconByID(MOONCLOTH_ITEM) or SpellIcon(MOONCLOTH)
 end
 
 -- Seconds left on a cooldown: 0 when it's ready, nil when the game hides it or doesn't say.
@@ -145,7 +153,7 @@ function Cooldowns.Read()
   end
 
   if Knows(MOONCLOTH) then
-    Add("mooncloth", SpellName(MOONCLOTH) or L["Mooncloth"], SpellIcon(MOONCLOTH), SpellRemaining(MOONCLOTH))
+    Add("mooncloth", SpellName(MOONCLOTH) or L["Mooncloth"], MoonclothIcon(), SpellRemaining(MOONCLOTH))
   end
 
   -- the Salt Shaker counts while it's in the bags (or on the character)
@@ -205,8 +213,14 @@ function Cooldowns.Characters()
   local me = CharacterKey()
   for key, data in pairs(PmailDB and PmailDB.cooldowns or {}) do
     local cds = {}
-    for _, cd in pairs(data.list or {}) do
-      cds[#cds + 1] = cd
+    for id, cd in pairs(data.list or {}) do
+      if id == "mooncloth" then
+        cd.icon = MoonclothIcon() -- 1.5.0 and older saved the spell's, also for characters that are logged off
+      end
+      -- a transmute found before Pmail knew it as one was saved on a line of its own
+      if not (data.list.transmute and transmuteSet[tonumber(id:match("^recipe(%d+)$"))]) then
+        cds[#cds + 1] = cd
+      end
     end
     table.sort(cds, function(a, b) return (a.name or "") < (b.name or "") end)
     if #cds > 0 then
